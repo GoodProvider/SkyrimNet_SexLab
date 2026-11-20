@@ -2114,8 +2114,11 @@ Function Engine_SetSkills()
         act_skill = 3
     endif
     Actor[] positions = thread.Positions
+    ; Solo scenes have no partnered acts: toy anims carry Vaginal / Oral tags (2026-11-19: a solo toy
+    ; masturbation set acts vaginal and Sina's first time vaginal).
+    bool partnered = positions.length > 1
     if positions.length > 0
-        SkyrimNet_SexLab_OrgasmEngine.SetSceneActs(positions[0], AnimHasTag("Vaginal"), AnimHasTag("Anal"),             AnimHasTag("Oral") || AnimHasTag("Blowjob"))
+        SkyrimNet_SexLab_OrgasmEngine.SetSceneActs(positions[0], partnered && AnimHasTag("Vaginal"), partnered && AnimHasTag("Anal"), partnered && (AnimHasTag("Oral") || AnimHasTag("Blowjob")))
     endif
     Engine_SetBonusInputs(positions, act_skill)
     ; Not expected to orgasm (AnimDB orgasm_expected 0, or the scene's no_orgasm): no passive gain,
@@ -2126,8 +2129,8 @@ Function Engine_SetSkills()
     ; means this scene is the first; the flag is sticky in the engine, so a later call after the ledger counts it
     ; does not clear it.
     bool ledger = SkyrimNet_SexLab_LoversLedger.IsInstalled()
-    bool vaginal = ledger && AnimHasTag("Vaginal")
-    bool anal = ledger && AnimHasTag("Anal")
+    bool vaginal = ledger && partnered && AnimHasTag("Vaginal")
+    bool anal = ledger && partnered && AnimHasTag("Anal")
     int i = 0
     while i < positions.length
         Actor a = positions[i]
@@ -6919,7 +6922,11 @@ Function StageStart_NarrateStart(String desc)
     if animating_started_at > 0.0
         Trace("StageStart_NarrateStart", "start DN after "+(Utility.GetCurrentRealTime() - animating_started_at)+"s")
     endif
-    String first_times = SkyrimNet_SexLab_LoversLedger.FirstTimes(thread.Positions, GetTagsString(thread.animation))
+    ; Solo scenes are never a first time (2026-11-19: solo toy anim tagged Vaginal).
+    String first_times = ""
+    if thread.Positions.Length > 1
+        first_times = SkyrimNet_SexLab_LoversLedger.FirstTimes(thread.Positions, GetTagsString(thread.animation))
+    endif
     String info = IntersexSentence()
     if first_times != ""
         if info != ""
@@ -8600,6 +8607,21 @@ String Function GetDescriptionFromTags()
         buffer += ", standing position,"
     EndIf
 
+    ; Solo or masturbation first: toy anims also carry act tags (Vaginal / Oral), and a partner verb with no
+    ; partner reads "receiving vaginal sex from." (2026-11-19: solo toy masturbation narrated as partnered sex).
+    bool solo = num_actors < 2 || dom_name == ""
+    If solo || AnimTag(anim, "masturbation")
+        buffer += " masturbating"
+        If AnimTag(anim, "toys") || AnimTag(anim, "dildo")
+            buffer += " with a toy"
+        EndIf
+        If !solo
+            buffer += " in front of " + dom_name
+        EndIf
+        buffer += ".\n\n"
+        return buffer
+    EndIf
+
     ; Position 0 is the receiver: passive verbs, so the LLM does not read sub_name as the one penetrating.
     If AnimTag(anim, "anal")
         buffer += " receiving anal sex from"
@@ -8619,8 +8641,6 @@ String Function GetDescriptionFromTags()
         buffer += " giving a blowjob to"
     ElseIf AnimTag(anim, "spanking")
         buffer += " being spanked by"
-    ElseIf AnimTag(anim, "masturbation")
-        buffer += " masturbating furiously"
     ElseIf AnimTag(anim, "fingering")
         buffer += " being fingered by"
     ElseIf AnimTag(anim, "footjob")
@@ -8638,9 +8658,7 @@ String Function GetDescriptionFromTags()
         Trace("GetDescriptionFromTags", "no matching animation tag")
     EndIf
 
-    If num_actors > 1 && dom_name != ""
-        buffer += " " + dom_name
-    EndIf
+    buffer += " " + dom_name
     buffer += ".\n\n"
     return buffer
 endFunction

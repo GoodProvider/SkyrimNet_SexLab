@@ -2,6 +2,12 @@ https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.5
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
+## Unreleased
+
+### Solo scenes
+- `GetDescriptionFromTags`: solo (fewer than 2 actors) or `masturbation` is checked before the act chain, giving "X is masturbating [with a toy] [in front of Y]." Before, a toy anim tagged `Vaginal` read "X is receiving vaginal sex from."
+- `Engine_SetSkills`: `SetSceneActs` and the Lover's Ledger first-times only use act tags when the scene has 2+ actors; `StageStart_NarrateStart` skips `LoversLedger.FirstTimes` for solo scenes.
+
 ## 0.37.5
 
 ### Intent pulldown

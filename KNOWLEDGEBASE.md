@@ -1,5 +1,12 @@
 # Knowledgebase
 
+## Solo toy scene narrated as partnered sex (2026-11-19, verified in game)
+
+Record: [checkpoints/2026-11-19-wrong-description/checkpoint-01.md](checkpoints/2026-11-19-wrong-description/checkpoint-01.md).
+
+- **Toy / solo anims carry act tags:** a P+ solo masturbation with toys (`F,solo,Masturbation,Toys`) also has `Vaginal` and `Oral`. Any act decision made from tags alone treats it as partnered sex.
+- **Rule:** the actor count decides whether acts are partnered, not the tags. `GetDescriptionFromTags` checks solo / masturbation first; `Engine_SetSkills` and the start-narration first-times need 2+ actors.
+
 ## Scene ends before it starts; DeD restart loop (2026-11-18, built, untested in game)
 
 Record: [checkpoints/2026-11-14-never-started/checkpoint-02.md](checkpoints/2026-11-14-never-started/checkpoint-02.md).
