@@ -1,11 +1,11 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.5
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
-## Unreleased
+## 0.37.6
 
 ### Solo scenes
-- A solo masturbation scene (including with toys) is narrated as masturbation, not as "receiving vaginal sex from"
+- A solo scene (toys too) is narrated as masturbation, not "receiving vaginal sex from"
 - A solo scene no longer counts as a first time for Lover's Ledger
 
 ## 0.37.5

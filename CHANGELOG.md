@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6) — since [0.37.5](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.5)
+
+### Solo scenes
+- `Scene.GetDescriptionFromTags`: `solo = num_actors < 2 || dom_name == ""`. The masturbation branch runs before the act chain when the scene is solo or tagged `masturbation`: "X is masturbating[ with a toy]." solo, "X is masturbating in front of Y." with a second actor. The partner chain always appends `dom_name`. Before, a P+ toy anim tagged `F,solo,Masturbation,Toys,Vaginal,Oral` read "X is receiving vaginal sex from."
+- `Scene.Engine_SetSkills`: `SetSceneActs` and the Lover's Ledger `vaginal` / `anal` first-times run only with 2+ positions; `StageStart_NarrateStart` calls `LoversLedger.FirstTimes` only with 2+ positions.
+
 ## [0.37.5](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.5) — since [0.37.4](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.4)
 
 ### Intent pulldown

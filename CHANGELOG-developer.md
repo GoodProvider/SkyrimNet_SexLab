@@ -1,8 +1,8 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.5
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
-## Unreleased
+## 0.37.6
 
 ### Solo scenes
 - `GetDescriptionFromTags`: solo (fewer than 2 actors) or `masturbation` is checked before the act chain, giving "X is masturbating [with a toy] [in front of Y]." Before, a toy anim tagged `Vaginal` read "X is receiving vaginal sex from."
