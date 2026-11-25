@@ -142,7 +142,7 @@ Function ApplyPluginConfig()
     endif
 
     main.rape_allowed = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "sexlab.actions.rape_allowed", true)
-    main.sex_edit_tags_player = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "sexlab.tags.player", true)
+    main.sex_edit_tags_player = SkyrimNet_SexLab_Scene_Creator.PlayerSelectorOn(0)
     main.sex_edit_tags_nonplayer = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "sexlab.tags.nonplayer", false)
     main.orgasm_delay = SkyrimNetApi.GetConfigFloat(PLUGIN_CONFIG, "sexlab.orgasm.delay", 5.0)
     main.narration_max_chars = SkyrimNetApi.GetConfigInt(PLUGIN_CONFIG, "sexlab.narration.max_chars", 350)

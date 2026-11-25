@@ -125,11 +125,26 @@ schema:
       defaultValue: false
       category: "Actions"
 
+    - name: "Ask before starting a scene with the player"
+      path: "sexlab.start.ask_player"
+      type: "select"
+      description: "Whether the player gets a Yes/No box before an NPC starts a scene with them. always = always ask. never for rape = ask, except for scenes with a victim (these start at once). never = never ask. A skipped question counts as Yes, so the Animation Selector still opens when 'Open Animation Selector for new player animations' allows it. Closing that selector (Escape) after a skipped question starts the scene with a tag-matched or random animation. TargetMenu starts never ask."
+      defaultValue: "always"
+      options:
+        - "always"
+        - "never for rape"
+        - "never"
+      category: "Animation Selection"
+
     - name: "Open Animation Selector for new player animations"
-      path: "sexlab.tags.player"
-      type: "bool"
-      description: "When a new animation is selected which includes the player, open the Animation Selector"
-      defaultValue: true
+      path: "sexlab.tags.player_mode"
+      type: "select"
+      description: "Whether the Animation Selector opens when a new animation is picked for a scene with the player (scene starts and the last-stage switch list). always = always open it. never for rape = open it, except for scenes with a victim (these use a tag-matched or random animation). never = never open it."
+      defaultValue: "always"
+      options:
+        - "always"
+        - "never for rape"
+        - "never"
       category: "Animation Selection"
 
     - name: "Open Animation Selector for new non-player animations"

@@ -25,7 +25,7 @@ Canonical source is the plugin tree. After editing, run `tools/sync_legacy_skyri
 | `character_bio/0416_sexlab_cum.prompt` | Warm / drying cum on mouth, pussy, ass after an orgasm |
 | `system_head/0020_sexlab_setting.prompt` | System-head settings |
 | `user_final_instructions/0050_sexlab_activity.prompt` | Scene + speaking rules |
-| `user_final_instructions/0550_sexlab_narration.prompt` | Direct narration / orgasm gate |
+| `user_final_instructions/0550_sexlab_narration.prompt` | Direct narration / orgasm gate; victim-speaker ACTION nudge (narration, actions offered, speaker in no live thread) |
 | `helpers/sexlab/action_orgy.prompt` | Orgy action helper |
 | `helpers/sexlab/none_stop.prompt` | Stop action helper |
 | `helpers/sexlab/afterglow.prompt` | Scene afterglow, actor orgasmed (`RenderSlPrompt`; `sl.name`, `sl.total_orgasms`) |

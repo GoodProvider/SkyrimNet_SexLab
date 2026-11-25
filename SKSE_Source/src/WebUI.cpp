@@ -640,6 +640,9 @@ RE::BSEventNotifyControl KeyHandler::ProcessEvent(RE::InputEvent* const* a_event
             }
             if (btn->GetDevice() != RE::INPUT_DEVICE::kKeyboard)
                 continue;
+            // Shift + menu key belongs to SkyrimNet_DOM's hotkey wheel (dom.wheel.key_shift, default Shift + \).
+            if (btn->GetIDCode() == g_menuHotkey.load() && (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
+                continue;
             auto it = _callbacks.find(btn->GetIDCode());
             if (it != _callbacks.end())
                 toRun.push_back(it->second);
@@ -1112,7 +1115,7 @@ bool ParamsHavePlayer(const nlohmann::json& params, RE::Actor* player)
     return false;
 }
 
-// Scene start: the matching Animation Selection toggle on opens the selector (no second Yes/No).
+// Scene start: the matching Animation Selection setting allows it → open the selector (no second Yes/No).
 // Off skips it (random). Not a scene start: clear both one-shots.
 void ArmSceneSelector(bool sceneStart, bool hasPlayer)
 {
@@ -1120,8 +1123,15 @@ void ArmSceneSelector(bool sceneStart, bool hasPlayer)
     PapyrusBindings_WebUI::OpenSceneCreatorOnce = false;
     if (!sceneStart)
         return;
-    const bool open = hasPlayer ? SexLabNet::GetConfigBool("sexlab.tags.player", true)
-                                : SexLabNet::GetConfigBool("sexlab.tags.nonplayer", false);
+    // Player: sexlab.tags.player_mode. "never for rape" arms Open; Papyrus SelectAnimations closes it when the
+    // scene has victims (only Papyrus knows them). Unset falls back to the pre-0.37.7 bool sexlab.tags.player.
+    bool open = false;
+    if (hasPlayer) {
+        const std::string mode = SexLabNet::GetConfigString("sexlab.tags.player_mode", "");
+        open = mode.empty() ? SexLabNet::GetConfigBool("sexlab.tags.player", true) : mode != "never";
+    } else {
+        open = SexLabNet::GetConfigBool("sexlab.tags.nonplayer", false);
+    }
     if (open)
         PapyrusBindings_WebUI::OpenSceneCreatorOnce = true;
     else

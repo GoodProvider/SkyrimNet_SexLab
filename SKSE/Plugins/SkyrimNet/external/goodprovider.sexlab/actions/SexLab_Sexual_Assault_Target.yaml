@@ -1,7 +1,7 @@
 customCategory: sexlab_sex2
 name: SexLab_Sexual_Assault_Target
 label: Assault target
-description: "[style] [method] sexual assault on [Target]"
+description: "[speaker] (you) does a [style] [method] sexual assault to [Target]; [Target] is the victim"
 questEditorId: SkyrimNet_SexLab
 scriptName: SkyrimNet_SexLab_Actions
 executionFunctionName: StartScene_Nonconsensual_Two_TargetVictim

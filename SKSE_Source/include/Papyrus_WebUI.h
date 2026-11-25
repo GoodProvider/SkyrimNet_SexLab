@@ -11,7 +11,7 @@ namespace PapyrusBindings_WebUI {
 
     /// Papyrus native: open/toggle the WebUI target menu for an actor.
     /// hasStrippedItems: focus actor has skyrimnet_sexlab_storage_items (for actionSwitch).
-    /// editTagsPlayer / editTagsNonPlayer: MCM Tag Edit (cached for TargetMenu → Scene Creator).
+    /// editTagsPlayer / editTagsNonPlayer: sexlab.tags.player_mode (victim-free) / sexlab.tags.nonplayer (cached only).
     /// Returns false when the overlay cannot show (no DomReady / invalid view).
     bool Target_Menu_Open(RE::StaticFunctionTag*, RE::Actor* Target_Input, bool hasStrippedItems,
         bool editTagsPlayer, bool editTagsNonPlayer);

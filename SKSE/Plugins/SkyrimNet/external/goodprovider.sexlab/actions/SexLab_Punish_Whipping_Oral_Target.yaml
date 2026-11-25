@@ -1,7 +1,7 @@
 customCategory: sexlab_punish
 name: SexLab_Punish_Whipping_Oral_Target
 label: Whip
-description: "[style] whipping and oral punishment on [Target]"
+description: "[speaker] (you) gives [Target] a [style] whipping and oral punishment; [Target] is the victim"
 questEditorId: SkyrimNet_SexLab
 scriptName: SkyrimNet_SexLab_Actions
 executionFunctionName: StartScene_Nonconsensual_Two_TargetVictim

@@ -1506,9 +1506,9 @@ Function ContinueAfterYesNo(int button)
         DbgEnd("ContinueAfterYesNo")
         return
     endif
-    ; Yes opens the selector when sexlab.tags.player is on. Off resolves from tags.
+    ; Yes opens the selector when sexlab.tags.player_mode allows it. Otherwise resolves from tags.
     if button == BUTTON_YES
-        bool open_selector = SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.player", true)
+        bool open_selector = PlayerSelectorOn(num_victims)
         if open_selector && TryOpenSceneCreatorMenu()
             DbgEnd("ContinueAfterYesNo")
             return
@@ -1564,8 +1564,10 @@ Function ContinueAfterSceneCreator(String json)
         return
     endif
     String ui_action = JMap.getStr(obj, "_action", "cancel")
+    ; Only Start starts the scene: Escape (cancel) and Close are the player cancelling, asked or not.
     if ui_action != "start"
         JValue.release(obj)
+        Trace("ContinueAfterSceneCreator", ui_action+": cancelled")
         Release()
         DbgEnd("ContinueAfterSceneCreator")
         return
@@ -1991,11 +1993,87 @@ EndFunction
 
 ; No tags/suppress → manager.empty (SexLab picks). Otherwise AnimDB lookup with peel.
 sslBaseAnimation[] Function ResolveAnimationsFromTags()
+    sslBaseAnimation[] femdom_anims = TryFemdomFirst()
+    if HasAnimList(femdom_anims)
+        return femdom_anims
+    endif
     if num_tags == 0 && num_tags_suppress == 0 && !setting_has_filter
         Trace("ResolveAnimationsFromTags", "no tags; SexLab picks")
         return manager.empty
     endif
     return SelectAnimationsFromAnimDb()
+EndFunction
+
+; Women force a man (every non-victim female, every victim male): try femdom first, like the Animation Selector
+; (index.html scApplyFemdomDefault). SexLab gender 0 = male, 1 = female; creatures (2+) never match.
+bool Function WantsFemdom()
+    if num_victims <= 0 || num_victims >= num_actors
+        return false
+    endif
+    int i = 0
+    while i < num_actors
+        if actors[i] == None
+            return false
+        endif
+        int g = CastGender(sexlab, actors[i])
+        if victim_mask[i] != 0
+            if g != 0
+                return false
+            endif
+        elseif g != 1
+            return false
+        endif
+        i += 1
+    endwhile
+    return true
+EndFunction
+
+; Default pick (no selector): the full tags plus femdom. A hit keeps femdom in tags (later stage switches use it);
+; no match drops it again and returns manager.empty, so the caller picks as before.
+sslBaseAnimation[] Function TryFemdomFirst()
+    if !WantsFemdom()
+        return manager.empty
+    endif
+    int i = 0
+    while i < num_tags
+        if tags[i] == "femdom"
+            return manager.empty
+        endif
+        i += 1
+    endwhile
+    AddTag("femdom")
+    sslBaseAnimation[] found = QuerySexLabAnimsFromAnimDb(num_tags, num_tags_suppress)
+    if HasAnimList(found)
+        Trace("TryFemdomFirst", "femdom first: "+found.length)
+        return found
+    endif
+    num_tags -= 1
+    Trace("TryFemdomFirst", "femdom first: no match, dropped")
+    return manager.empty
+EndFunction
+
+; sexlab.start.ask_player: "always" (default), "never for rape" (skip when there is a victim), "never".
+; Unknown values ask.
+bool Function SkipAskPlayer()
+    String mode = SkyrimNetApi.GetConfigString("Plugin_SkyrimNet_SexLab", "sexlab.start.ask_player", "always")
+    bool skip = mode == "never" || (mode == "never for rape" && num_victims > 0)
+    if skip
+        Trace("SelectAnimations", "ask_player:"+mode+" victims:"+num_victims+" skipping YesNo")
+    endif
+    return skip
+EndFunction
+
+; sexlab.tags.player_mode: "always" (default), "never for rape" (closed when there is a victim), "never".
+; Unset falls back to the pre-0.37.7 bool sexlab.tags.player (true = always, false = never). Unknown values open.
+bool Function PlayerSelectorOn(int victims) global
+    String mode = SkyrimNetApi.GetConfigString("Plugin_SkyrimNet_SexLab", "sexlab.tags.player_mode", "")
+    if mode == ""
+        return SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.player", true)
+    endif
+    if mode == "never"
+        return false
+    endif
+    return !(mode == "never for rape" && victims > 0)
 EndFunction
 
 ; Allows the user to choose to accept the sex act chosen by the LLM.
@@ -2023,11 +2101,22 @@ sslBaseAnimation[] Function SelectAnimations()
         ; TargetMenu Start, selector off: SkipSceneCreatorOnce → scene_creator_menu_called (random).
         if scene_creator_menu_called
             Trace("SelectAnimations", "SkipSceneCreator: skipping YesNo, treating as Yes/Random")
+        elseif force_open_selector && !PlayerSelectorOn(num_victims)
+            ; TargetMenu Start armed the selector (C++ cannot see victims); player_mode "never for rape" closes it.
+            force_open_selector = false
+            Trace("SelectAnimations", "player_mode closes the selector for victims:"+num_victims+", treating as Yes/Random")
         elseif force_open_selector
             force_open_selector = false
             TryOpenSceneCreatorMenu()
             DbgReturn("SelectAnimations", "ui_pending")
             return manager.ui_pending
+        elseif SkipAskPlayer()
+            ; Same as the Yes button (ContinueAfterYesNo BUTTON_YES), without the question.
+            if PlayerSelectorOn(num_victims) && TryOpenSceneCreatorMenu()
+                DbgReturn("SelectAnimations", "ui_pending")
+                return manager.ui_pending
+            endif
+            ; Selector off: button stays BUTTON_YES_RANDOM and resolves from tags below.
         else
             button = YesNoDialog()
             if button == -1
@@ -2049,7 +2138,7 @@ sslBaseAnimation[] Function SelectAnimations()
 
     sslBaseAnimation[] animations = manager.empty
     if button != BUTTON_YES_RANDOM
-        if (SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.player", true) && has_player) || (SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false) && !has_player)
+        if (has_player && PlayerSelectorOn(num_victims)) || (SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false) && !has_player)
             animations = SelectAnimationsDialog()
             if animations == manager.cancel
                 DbgReturn("SelectAnimations", "cancel")
@@ -2062,6 +2151,9 @@ sslBaseAnimation[] Function SelectAnimations()
     ; look up by tags only when the caller actually supplied tags.
     ; Empty tags must not return every N-actor anim: on P+ that list becomes
     ; GetPlayingScenes() and enjoyment-wait hops forever.
+    if animations == manager.empty || !animations || animations.length == 0
+        animations = TryFemdomFirst()
+    endif
     if animations == manager.empty || !animations || animations.length == 0
         if num_tags == 0 && num_tags_suppress == 0 && !setting_has_filter
             Trace("SelectAnimations", "no tags; SexLab picks")
@@ -2313,8 +2405,8 @@ sslBaseAnimation[] Function SelectAnimationsDialog()
         Trace("SelectAnimationsDialog"," actors:"+actor_names)
     endif 
 
-    if (has_player && !SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.player", true)) || (!has_player && !SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false))
-        Trace("SelectAnimationsDialog", "Returning empty | tags.player:"+SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.player", true)+" tags.nonplayer:"+SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false))
+    if (has_player && !PlayerSelectorOn(num_victims)) || (!has_player && !SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false))
+        Trace("SelectAnimationsDialog", "Returning empty | player selector:"+PlayerSelectorOn(num_victims)+" tags.nonplayer:"+SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false))
         DbgReturn("SelectAnimationsDialog", "empty")
         return manager.empty 
     endif 

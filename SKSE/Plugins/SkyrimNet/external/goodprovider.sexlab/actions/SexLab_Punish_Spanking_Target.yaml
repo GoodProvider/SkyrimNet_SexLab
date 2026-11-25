@@ -1,7 +1,7 @@
 customCategory: sexlab_punish
 name: SexLab_Punish_Spanking_Target
 label: Spanking
-description: "[style] spanking punishment on [Target]"
+description: "[speaker] (you) gives [Target] a [style] spanking punishment; [Target] is the victim"
 questEditorId: SkyrimNet_SexLab
 scriptName: SkyrimNet_SexLab_Actions
 executionFunctionName: StartScene_Nonconsensual_Two_TargetVictim

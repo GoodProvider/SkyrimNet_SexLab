@@ -1342,7 +1342,7 @@ namespace StrategyDecision
                 }
                 ctx["victim_name"] = j.value("victim", "");
                 ctx["aggressor_name"] = j.value("aggressor", "");
-                // After a prepare (Scene.LastStage_PrepareLines): "<giver> just prepared <receiver>'s <part> with ..."
+                // After a prepare (Scene.LastStage_PrepareAi): "<giver> just prepared <receiver>'s <part> with ..."
                 ctx["prepared"] = j.value("prepared", "");
             } catch (const std::exception& e) {
                 webui_log::warn("StrategyDecision: last stage sid {} options unreadable ({})", sid, e.what());

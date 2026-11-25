@@ -2,6 +2,27 @@ https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
+## Unreleased
+
+### Ask before a scene
+- New setting **Ask before starting a scene with the player** (Animation Selection): always, never for rape, or never
+- When it does not ask, the scene goes ahead as if you said Yes (the Animation Selector still opens if that setting allows it)
+- Only **Start** in the Animation Selector starts the scene; closing it (Escape or Close) cancels the scene
+
+### Femdom
+- When women force a man (every attacker female, every victim male), the **femdom** tag is tried first: in the Animation Selector and when no selector opens
+- If no animation matches with femdom, the tag is dropped and a normal animation is used
+- A woman forcing a woman no longer adds femdom
+
+### Who is the victim
+- Fixed: the LLM could make the attacker the victim (Nia assaulted Bob, but the scene made Nia the victim). The assault and punishment actions now say plainly who is the victim
+- Fixed: narrating that someone rapes the NPC you are talking to ("Bob rapes Nia") did not start a scene; the NPC described it but never started it
+
+### Animation Selector setting
+- **Open Animation Selector for new player animations** is now a pulldown: always, never for rape, or never
+- never for rape: scenes with a victim skip the selector and use a matching or random animation
+- If you had it switched off, set it to **never** after updating
+
 ## 0.37.6
 
 ### Solo scenes

@@ -14,6 +14,8 @@
 {% set speaker = {"speaking_modifiers":[], "victim":0, "notice_level":0, "active":false, "arousal":0} %}
 {# Sex is hard work: names per stamina regen tier in the speaker's live thread #}
 {% set _fatigue = {"breath":[], "tired":[], "spent":[]} %}
+{# Speaker is in a live thread (dict so the loop can set it) #}
+{% set _state = {"in_scene": false} %}
 {% if existsIn(sexlab,"threads") and length(sexlab.threads) > 0 %}
      {% for thread in sexlab.threads %}
           {% set _thread_live = false %}
@@ -38,6 +40,7 @@
                {% endif %}
           {% endfor %}
           {% if _has_npc %}
+               {% set _state.in_scene = true %}
                {% for actor_record in thread.actors %}
                     {% if existsIn(actor_record, "stamina_regen") and existsIn(actor_record, "name") %}
                          {% if actor_record.stamina_regen <= 0 %}
@@ -104,6 +107,11 @@ Your mind is awash in hormones and neurotransmitters, your mind keeps turning to
 Narration must include the word orgasming or synonym.
       {% else %} 
 Dialogue must include orgasming or synonym.
-      {% endif %} 
-   {% endif %} 
+      {% endif %}
+   {% endif %}
+{% endif %}
+{# ---------------------------------- #}
+{# Base prompt asks for an ACTION only when the speaker "agrees to, starts or does" it; a victim speaker does none, so narrated rapes of the speaker started nothing #}
+{% if triggeringEvent and triggeringEvent.type == "direct_narration" and not _state.in_scene and embed_actions_in_dialogue and eligible_actions and length(eligible_actions) > 0 %}
+If this narration has sex or a sexual assault start with you in it, the game starts it only from your ACTION line, even when it is done to you against your will. Then end your reply with the ACTION line that starts it, with you as the victim when you are the one forced.
 {% endif %}

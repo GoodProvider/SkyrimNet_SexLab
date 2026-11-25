@@ -3823,7 +3823,7 @@ EndFunction
 
 bool Function LastStage_SelectorOn()
     if thread != None && (thread.HasPlayer || LastStage_Driving())
-        return SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.player", true)
+        return SkyrimNet_SexLab_Scene_Creator.PlayerSelectorOn(num_victims)
     endif
     return SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false)
 EndFunction
@@ -4016,7 +4016,8 @@ EndFunction
 ; undirected lines. Two humans: End scene, Start cuddle together, vaginal (Y has a pussy; "together" when only one way
 ; works), oral and anal both ways, clean cock X to Y (Y has a penis), clean pussy X to Y (Y has a pussy).
 ; ai: everything until someone reaches their orgasm limit; then only stop / cuddle / clean, and in a victim scene only
-; the victim cleaning a non-victim.
+; the victim cleaning a non-victim. After a prepare the player still sees every line; only ai narrows
+; (LastStage_PrepareAi).
 Function LastStage_BuildLines()
     list_count = 0
     list_force_act = ""
@@ -4033,9 +4034,6 @@ Function LastStage_BuildLines()
     endif
     Actor[] positions = thread.Positions
     int n = positions.length
-    if LastStage_PrepareLines()
-        return
-    endif
     if n == 1
         LastStage_AddLine("continue", "Continue masturbating", "continue", 0, 0, "")
     elseif n > 2
@@ -4090,6 +4088,10 @@ Function LastStage_BuildLines()
             LastStage_AddLine(LastStage_Key("clean_pussy", a, b), "Clean pussy "+name_a+" to "+name_b, "clean", a, b, "pussy")
         endif
     endif
+    ; After a prepare the ai lines are its own; the orgasm-limit narrowing is skipped as before.
+    if LastStage_PrepareAi()
+        return
+    endif
     if !LastStage_AiLimited()
         return
     endif
@@ -4106,11 +4108,12 @@ Function LastStage_BuildLines()
     endwhile
 EndFunction
 
-; After a prepare (list_after_prepare, 2026-11-16): only stop plus the sex it leads to, all open to the JEV. A prepared
-; pussy: vaginal, the preparer fucks the prepared. A prepared cock: vaginal, the prepared fucks the preparer, and anal,
-; the prepared to the preparer. Only the prepared part counts; whether an animation fits the pair is the query's call.
-; False (the normal lines follow) when the pair is no longer the two-actor cast.
-bool Function LastStage_PrepareLines()
+; After a prepare (list_after_prepare, 2026-11-16): the player keeps the full list (2026-11-23); the JEV (list_ai) gets
+; only stop plus the sex it leads to. A prepared pussy: vaginal, the preparer fucks the prepared. A prepared cock:
+; vaginal, the prepared fucks the preparer, and anal, the prepared to the preparer. Only the prepared part counts;
+; whether an animation fits the pair is the query's call, so a line the full list left out (anatomy, a creature pair's
+; undirected lines) is added. False (ai as built) when the pair is no longer the two-actor cast.
+bool Function LastStage_PrepareAi()
     if !list_after_prepare || thread == None || prep_giver == None || prep_receiver == None
         return false
     endif
@@ -4122,13 +4125,39 @@ bool Function LastStage_PrepareLines()
     endif
     String name_g = GetDisplayName(prep_giver)
     String name_r = GetDisplayName(prep_receiver)
-    if prep_part == "cock"
-        LastStage_AddLine(LastStage_Key("vaginal", r, g), "Start vaginal "+name_r+" fucks "+name_g, "vaginal", r, g, "pussy")
-        LastStage_AddLine(LastStage_Key("anal", r, g), "Start anal "+name_r+" to "+name_g, "anal", r, g, "")
-    else
-        LastStage_AddLine(LastStage_Key("vaginal", g, r), "Start vaginal "+name_g+" fucks "+name_r, "vaginal", g, r, "pussy")
+    bool cock = prep_part == "cock"
+    String key_v = LastStage_Key("vaginal", g, r)
+    String key_a = ""
+    if cock
+        key_v = LastStage_Key("vaginal", r, g)
+        key_a = LastStage_Key("anal", r, g)
     endif
-    Trace("LastStage_PrepareLines", "prepare "+name_g+" -> "+name_r+" "+prep_part+": "+list_count+" lines")
+    bool has_v = false
+    bool has_a = false
+    int i = 0
+    while i < list_count
+        if list_keys[i] == key_v
+            has_v = true
+            list_ai[i] = true
+        elseif key_a != "" && list_keys[i] == key_a
+            has_a = true
+            list_ai[i] = true
+        else
+            list_ai[i] = list_acts[i] == "stop"
+        endif
+        i += 1
+    endwhile
+    if !has_v
+        if cock
+            LastStage_AddLine(key_v, "Start vaginal "+name_r+" fucks "+name_g, "vaginal", r, g, "pussy")
+        else
+            LastStage_AddLine(key_v, "Start vaginal "+name_g+" fucks "+name_r, "vaginal", g, r, "pussy")
+        endif
+    endif
+    if cock && !has_a
+        LastStage_AddLine(key_a, "Start anal "+name_r+" to "+name_g, "anal", r, g, "")
+    endif
+    Trace("LastStage_PrepareAi", "prepare "+name_g+" -> "+name_r+" "+prep_part+": "+list_count+" lines, ai "+LastStage_AiCount())
     return true
 EndFunction
 

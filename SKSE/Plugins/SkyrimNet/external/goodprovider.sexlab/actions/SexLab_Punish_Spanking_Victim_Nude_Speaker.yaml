@@ -1,7 +1,7 @@
 customCategory: sexlab_punish
 name: SexLab_Punish_Spanking_Victim_Nude_Speaker
 label: Spanking nude (by target)
-description: "[style] nude spanking punishment on [speaker]"
+description: "[Target] gives [speaker] a [style] nude spanking punishment; [speaker] (you) is the VICTIM, not the punisher"
 questEditorId: SkyrimNet_SexLab
 scriptName: SkyrimNet_SexLab_Actions
 executionFunctionName: StartScene_Nonconsensual_Two_SpeakerVictim

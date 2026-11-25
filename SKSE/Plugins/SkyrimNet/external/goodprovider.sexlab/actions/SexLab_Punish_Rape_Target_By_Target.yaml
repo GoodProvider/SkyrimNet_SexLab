@@ -1,7 +1,7 @@
 customCategory: sexlab_punish
 name: SexLab_Punish_Rape_Target_By_Target
 label: Punish rape (by target)
-description: "[style] [method] sexual assault on [speaker]"
+description: "[Target] does a [style] [method] sexual assault to [speaker]; [speaker] (you) is the VICTIM, not the attacker"
 questEditorId: SkyrimNet_SexLab
 scriptName: SkyrimNet_SexLab_Actions
 executionFunctionName: StartScene_Nonconsensual_Two_SpeakerVictim

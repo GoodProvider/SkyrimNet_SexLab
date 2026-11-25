@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
+
+### Prepare list
+- After a prepare the player sees the full last-stage list; only the NPC is limited. `LastStage_BuildLines` no longer returns early: it builds the cast's normal lines, then `LastStage_PrepareAi` (was `LastStage_PrepareLines`) sets `list_ai` to stop + the prepare's vaginal (and anal for a cock) keys, appending a prepare line the full list left out (anatomy, creature pair). The `LastStage_AiLimited` pass is still skipped after a prepare. Before, a cock prepare showed the player only End scene / Start vaginal / Start anal.
+
+### Ask before a scene
+- New dashboard select `sexlab.start.ask_player` (Animation Selection): `always` (default), `never for rape`, `never`. `Scene_Creator.SkipAskPlayer` gates `YesNoDialog` in `SelectAnimations`; `never for rape` skips when `num_victims > 0`. A skip acts like Yes: `TryOpenSceneCreatorMenu` when `PlayerSelectorOn(num_victims)`, else `BUTTON_YES_RANDOM` (AnimDB by tags / SexLab picks).
+- Only the Scene Creator's Start starts a scene: `ContinueAfterSceneCreator` releases on any other `_action` (Escape `cancel`, `close`), asked or not.
+
+### Femdom first
+- Every aggressor female and every victim male (was: every aggressor female, any victim): the Scene Creator adds `femdom` (`scApplyFemdomDefault`). `scDropFemdomIfEmpty` drops it when the first query after the add is empty (`femdomProbe`); `femdomNoMatch` keeps it out until the cast stops wanting it.
+- Default pick with no selector: `Scene_Creator.TryFemdomFirst` (`WantsFemdom`, `CastGender` 1 / 0) queries the full tags plus `femdom` first, in `ResolveAnimationsFromTags` and the `SelectAnimations` tag fallback. A hit keeps the tag; no match drops it and the pick goes on as before.
+
+### Assault action descriptions
+- The 10 speaker-victim / target-victim actions (`SexLab_Sexual_Assault_*`, `SexLab_Punish_Rape_Target[_By_Target]`, `SexLab_Punish_Spanking[_Victim_Nude]_*`, `SexLab_Punish_Whipping_Oral_*`) name the victim and the attacker in `description`. Before, "sexual assault on [speaker]" made the LLM pick `SexLab_Sexual_Assault_Speaker` for an attacking speaker, so the attacker became the victim. Names, labels and functions are unchanged.
+- `0550_sexlab_narration.prompt`: on a `direct_narration` with embedded actions offered and the speaker in no live thread, add a line saying a narrated sex act or assault involving the speaker starts only from their ACTION line, even as the victim. The base prompt asks for an ACTION only when the speaker "agrees to, starts or does" it, so a narrated rape of the speaker started nothing.
+
+### Animation Selector setting
+- `sexlab.tags.player` (bool) is replaced by select `sexlab.tags.player_mode`: `always` (default), `never for rape`, `never`. Global `Scene_Creator.PlayerSelectorOn(victims)` replaces every Papyrus read (`ContinueAfterYesNo`, `SelectAnimations`, `SelectAnimationsDialog`, `Scene.LastStage_SelectorOn`, `Menu.Open_WebUI_Target`, MCM). C++ `ArmSceneSelector` arms Open for anything but `never`; `SelectAnimations` drops `force_open_selector` to random when `never for rape` meets `num_victims > 0`. Unset falls back to the old bool (true = always, false = never).
+
 ## [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6) — since [0.37.5](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.5)
 
 ### Solo scenes

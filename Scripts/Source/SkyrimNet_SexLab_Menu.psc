@@ -196,10 +196,10 @@ Function Open_WebUI_Target(Actor target)
     endif
     bool hasStripped = main.HasStrippedItems(target)
     Trace("Open_WebUI_Target", target.GetDisplayName()+" hasStripped:"+hasStripped \
-        +" editTagsPlayer:"+SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.player", true) \
+        +" editTagsPlayer:"+SkyrimNet_SexLab_Scene_Creator.PlayerSelectorOn(0) \
         +" editTagsNonPlayer:"+SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false))
     if !SkyrimNet_SexLab_WebUI.Target_Menu_Open(target, hasStripped, \
-        SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.player", true), \
+        SkyrimNet_SexLab_Scene_Creator.PlayerSelectorOn(0), \
         SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.tags.nonplayer", false))
         Trace("Open_WebUI_Target", \
             "PrismaUI overlay missing Data/PrismaUI/views/SkyrimNet_SexLab/index.html", True)

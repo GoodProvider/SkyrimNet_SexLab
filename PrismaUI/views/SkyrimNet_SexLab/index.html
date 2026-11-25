@@ -10912,6 +10912,8 @@
             SC.necroAuto = false;
             SC.femdomAuto = false;
             SC.femdomDismissed = false;
+            SC.femdomProbe = false;
+            SC.femdomNoMatch = false;
             if (SC.nameFilterTimer) clearTimeout(SC.nameFilterTimer);
             SC.nameFilterTimer = 0;
             SC.animNameFilter = '';
@@ -12204,19 +12206,24 @@
             return true;
         }
 
-        // femdom while the cast has a victim and every other actor is female; dropped again when that stops (only if
-        // it was added here). A player removal is kept (femdomDismissed).
+        // femdom while every aggressor is female and every victim male; dropped again when that stops (only if it was
+        // added here). A player removal is kept (femdomDismissed). scDropFemdomIfEmpty drops it when nothing matches
+        // (femdomNoMatch, cleared when the cast stops wanting it). Papyrus TryFemdomFirst does the same without the UI.
         function scApplyFemdomDefault() {
             if (window._snslListPreset || !scPositionsGendersReady()) return false;
-            const pos = SC.positions || [];
-            const aggressors = pos.filter(p => p && !p._victim);
-            const want = aggressors.length > 0 && aggressors.length < pos.length
-                && aggressors.every(p => scPosGender(p) === 1);
+            const pos = (SC.positions || []).filter(Boolean);
+            const aggressors = pos.filter(p => !p._victim);
+            const victims = pos.filter(p => p._victim);
+            const want = aggressors.length > 0 && victims.length > 0
+                && aggressors.every(p => scPosGender(p) === 1)
+                && victims.every(p => scPosGender(p) === 0);
+            if (!want) SC.femdomNoMatch = false;
             const isFemdom = t => String(t).toLowerCase() === 'femdom';
             const has = SC.tags.some(isFemdom);
-            if (want && !has && !SC.femdomDismissed) {
+            if (want && !has && !SC.femdomDismissed && !SC.femdomNoMatch) {
                 SC.tags.push('femdom');
                 SC.femdomAuto = true;
+                SC.femdomProbe = true;
                 return true;
             }
             if (!want && has && SC.femdomAuto) {
@@ -12294,6 +12301,23 @@
             }
             const tag = SC.ddAuto.pop();
             SC.tags = SC.tags.filter(t => t !== tag);
+            scRenderTagChips();
+            scRefreshTags();
+            return true;
+        }
+
+        // Empty result while an auto femdom is on probation: drop it (femdomNoMatch keeps scApplyFemdomDefault from adding
+        // it back); caller re-queries. The first non-empty result ends probation, so later player edits never strip it.
+        function scDropFemdomIfEmpty(anims) {
+            if (!SC.femdomProbe) return false;
+            if (anims.length || !SC.femdomAuto) {
+                SC.femdomProbe = false;
+                return false;
+            }
+            SC.femdomProbe = false;
+            SC.femdomAuto = false;
+            SC.femdomNoMatch = true;
+            SC.tags = SC.tags.filter(t => String(t).toLowerCase() !== 'femdom');
             scRenderTagChips();
             scRefreshTags();
             return true;
@@ -13932,7 +13956,7 @@
             if (String(rid).startsWith('a')) {
                 if (String(rid) !== 'a' + SC.animQueryId) return;
                 let anims = scFilterAnimsByHasDescription(payload._anims || []);
-                if (scDropDeviousTagIfEmpty(anims)) {
+                if (scDropDeviousTagIfEmpty(anims) || scDropFemdomIfEmpty(anims)) {
                     scRefreshAnims();
                     return;
                 }
