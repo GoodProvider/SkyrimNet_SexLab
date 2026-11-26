@@ -2123,7 +2123,18 @@ Function Engine_SetSkills()
     ; masturbation set acts vaginal and Sina's first time vaginal).
     bool partnered = positions.length > 1
     if positions.length > 0
-        SkyrimNet_SexLab_OrgasmEngine.SetSceneActs(positions[0], partnered && AnimHasTag("Vaginal"), partnered && AnimHasTag("Anal"), partnered && (AnimHasTag("Oral") || AnimHasTag("Blowjob")))
+        bool act_vaginal = partnered && AnimHasTag("Vaginal")
+        bool act_anal = partnered && AnimHasTag("Anal")
+        bool act_oral = partnered && (AnimHasTag("Oral") || AnimHasTag("Blowjob"))
+        SkyrimNet_SexLab_OrgasmEngine.SetSceneActs(positions[0], act_vaginal, act_anal, act_oral)
+        ; DOM slaves: DOM's act flags drive its orgasm rolls (Handler_DOM.SyncSceneActs).
+        int k = 0
+        while k < positions.length
+            if positions[k] != None && main.handler_dom.IsDOMSlave(positions[k])
+                main.handler_dom.SyncSceneActs(positions[k], act_vaginal, act_anal, act_oral)
+            endif
+            k += 1
+        endwhile
     endif
     Engine_SetBonusInputs(positions, act_skill)
     ; Not expected to orgasm (AnimDB orgasm_expected 0, or the scene's no_orgasm): no passive gain,

@@ -254,6 +254,8 @@ Goal: with no mini-game, arousal grows by the same total as in a vanilla DOM sce
     3. On success, it does what `handleSexOrgasm` does: `SendExternalEventSS("Orgasm", sex|rape|masturbate)` and `DOM04.NotifyOrgasm`.
   - `share` is 0.1 per passive step, plus `arouse amount / 100` for Arouse. Below 0.5, DOM's chance is linear in `base_chance`, so about 10 rolls at 1/10 add up to roughly one full roll.
   - Known bias: DOM's male `×2 + 0.1` and its additive bonuses apply to every step.
+  - The early exits trace why: `cannot orgasm` (not aroused / refractory) or `no act base` (no `had*Sex` flag).
+- **Act flags** (`Handler_DOM.SyncSceneActs`, from `Scene.Engine_SetSkills` at scene start and on every animation change): for each DOM slave position, `DOM_Mind.SetOStimDriven(false)` and the current partnered acts are ORed into `hadVaginalSex` / `hadAnalSex` / `hadOralSex`. DOM sets them only once, from the first animation, and not at all while its houseCARL `ostim_driven` flag is stuck from a missed OStim thread end. Without them neither the step roll nor DOM's own roll can succeed (2026-11-26: a slave never orgasmed in a 12-minute scene).
 - **DOM's own roll is kept:** DOM makes one full `handleSexOrgasm` from the `OrgasmStart` hook at the final stage, or at `AnimationEnd` if the hook never fired.
 - **Melt:** DOM's "brain melts" notification reaches `Handler_DOM.DOMSlave_Orgasmed`. It calls `NoteExternalOrgasm(slave, "dom")` (count, cooldown, HUD flash, `SkyrimNet_SexLab_Orgasm`), then narrates DOM's text through `OrgasmCustom`.
 - **Bar:** `Effect_DomSync` pushes `SetDomMeter(actor, DomLevel, OrgasmProbability)` and `SetDomStep(actor, DomArousal, DomStepLabel, StepProbability)` after every sync, and the HUD tags the actor "DOM".

@@ -23,6 +23,8 @@
         <Import>.\Headers_Source\LoversLedger</Import>
         <Import>@ModsFolder\SkyrimNet_DOM\scripts\Source</Import>
             <Import>@ModsFolder\SkyrimNet_DOM\Headers_Source\DOM</Import>
+            <!-- Magelight UI: SkyrimNet_DOM_Menu (DOM wheel) is pulled in through SkyrimNet_DOM_API -->
+            <Import>@ModsFolder\Magelight UI\Source\Scripts</Import>
             <Import>@ModsFolder\Leash Framework\Source\Scripts</Import>
 
         <Import>@ModsFolder\SKSE64\Scripts\Source</Import>

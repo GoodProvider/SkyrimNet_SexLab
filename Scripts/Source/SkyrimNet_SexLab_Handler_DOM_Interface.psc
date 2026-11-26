@@ -79,6 +79,10 @@ EndFunction
 Function StepRoll(Actor akActor, bool hasPlayer, float share)
 EndFunction
 
+; Scene start / animation change: the SexLab acts into DOM's had*Sex flags (and clear a stuck OStim flag).
+Function SyncSceneActs(Actor akActor, bool vaginal, bool anal, bool oral)
+EndFunction
+
 ; Upper-right DOM enjoyment list (sexlab.hud.dom_enjoyment): pushes every value behind DOM's orgasm decision.
 Function PushEnjoymentBreakdown(Actor akActor)
 EndFunction

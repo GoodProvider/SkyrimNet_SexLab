@@ -939,6 +939,7 @@ Function StepRoll(Actor akActor, bool hasPlayer, float share)
     endif
     mind.IsArousedAfterSex(mind.MOD_SocialBoldness)
     if !CouldOrgasm(akActor)
+        Trace("StepRoll", "--- "+GetDisplayName(akActor)+" cannot orgasm: aroused_for:"+mind.is_aroused_for+" enraptured_for:"+mind.is_enraptured_for+" arousal:"+mind.arousal_factor)
         return
     endif
     float base = PlayedBase(mind)
@@ -946,6 +947,7 @@ Function StepRoll(Actor akActor, bool hasPlayer, float share)
         base = 1000.0
     endif
     if base <= 0.0
+        Trace("StepRoll", "--- "+GetDisplayName(akActor)+" no act base: v/a/o="+mind.hadVaginalSex+"/"+mind.hadAnalSex+"/"+mind.hadOralSex)
         return
     endif
     Trace("StepRoll", GetDisplayName(akActor)+" base:"+base+" share:"+share+" arousal:"+mind.arousal_factor+" aroused_for:"+mind.is_aroused_for+" player:"+hasPlayer)
@@ -965,6 +967,32 @@ Function StepRoll(Actor akActor, bool hasPlayer, float share)
         endif
     endif
     Trace("StepRoll", GetDisplayName(akActor)+" orgasm ("+type+")")
+EndFunction
+
+; Scene start and every animation change (Scene.Engine_SetSkills). DOM sets hadVaginalSex / hadAnalSex /
+; hadOralSex only once, from the first animation's tags, in handleSexStart, and skips even that while its
+; houseCARL ostim_driven flag is set. A missed OStim thread end leaves that flag stuck, so every later SexLab
+; scene had no act: no step roll (PlayedBase 0) and no handleSexOrgasm roll (chance 0). 2026-11-26 log.
+; The actor is in a SexLab thread now, so clear the flag and OR the current acts in (best among the acts played).
+Function SyncSceneActs(Actor akActor, bool vaginal, bool anal, bool oral)
+    DOM_Mind mind = GetMind(akActor, "SyncSceneActs")
+    if mind == None
+        return
+    endif
+    mind.SetOStimDriven(false)
+    bool before_v = mind.hadVaginalSex
+    bool before_a = mind.hadAnalSex
+    bool before_o = mind.hadOralSex
+    if vaginal
+        mind.hadVaginalSex = true
+    endif
+    if anal
+        mind.hadAnalSex = true
+    endif
+    if oral
+        mind.hadOralSex = true
+    endif
+    Trace("SyncSceneActs", GetDisplayName(akActor)+" v/a/o "+before_v+"/"+before_a+"/"+before_o+" -> "+mind.hadVaginalSex+"/"+mind.hadAnalSex+"/"+mind.hadOralSex)
 EndFunction
 
 int Function GetThreads()
