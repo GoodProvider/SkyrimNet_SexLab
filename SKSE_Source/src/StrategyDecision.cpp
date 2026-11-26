@@ -1315,8 +1315,8 @@ namespace StrategyDecision
         constexpr const char* kLastStageTemplate = "sexlab/last_stage";
         RE::Actor* who = RE::TESForm::LookupByID<RE::Actor>(caller);
         if (g_noRoute || !g_installed || !ApiReady() || !who) {
-            webui_log::info("StrategyDecision: last stage sid {} caller {:#x} skipped: stop", sid, caller);
-            done(0);
+            webui_log::info("StrategyDecision: last stage sid {} caller {:#x} skipped: fallback", sid, caller);
+            done(-1);
             return;
         }
         OrgasmEngine::DecisionInput in;
@@ -1334,6 +1334,7 @@ namespace StrategyDecision
         ctx["victim_name"] = "";
         ctx["aggressor_name"] = "";
         ctx["prepared"] = "";
+        ctx["mid_scene"] = false;
         if (!optionsJson.empty()) {
             try {
                 const auto j = nlohmann::json::parse(optionsJson);
@@ -1344,6 +1345,13 @@ namespace StrategyDecision
                 ctx["aggressor_name"] = j.value("aggressor", "");
                 // After a prepare (Scene.LastStage_PrepareAi): "<giver> just prepared <receiver>'s <part> with ..."
                 ctx["prepared"] = j.value("prepared", "");
+                // Asked mid-scene with the options key (Scene.Options_Request): the animation keeps playing.
+                // JContainers has no bool: Papyrus sends 1 (accept a bool or "true" too).
+                if (const auto m = j.find("mid_scene"); m != j.end()) {
+                    ctx["mid_scene"] = m->is_boolean() ? m->get<bool>()
+                                       : m->is_number() ? m->get<double>() != 0.0
+                                       : m->is_string() && m->get<std::string>() == "true";
+                }
             } catch (const std::exception& e) {
                 webui_log::warn("StrategyDecision: last stage sid {} options unreadable ({})", sid, e.what());
             }
@@ -1358,8 +1366,8 @@ namespace StrategyDecision
                                                       j = std::move(j)]() {
                     if (!success) {
                         NoteFailure(caller, j);
-                        webui_log::info("StrategyDecision: last stage sid {} failed: stop", sid);
-                        (*shared)(0);
+                        webui_log::info("StrategyDecision: last stage sid {} failed: fallback", sid);
+                        (*shared)(-1);
                         return;
                     }
                     std::string key = a;
@@ -1367,13 +1375,13 @@ namespace StrategyDecision
                         key = nlohmann::json::parse(j).at("answers").at("next").value("choice", key);
                     } catch (...) {
                     }
-                    int line = 0;
+                    int line = -1;
                     if (options.empty()) {
                         line = LastStageLine(key);
                     } else if (const int found = LastStageOptionLine(options, key); found >= 0) {
                         line = found;
                     } else {
-                        webui_log::warn("StrategyDecision: last stage sid {} answer '{}' is not an option: stop", sid,
+                        webui_log::warn("StrategyDecision: last stage sid {} answer '{}' is not an option: fallback", sid,
                             key);
                     }
                     webui_log::info("StrategyDecision: last stage sid {} answer '{}' -> {} ({} options)", sid, key,
@@ -1382,8 +1390,8 @@ namespace StrategyDecision
                 });
             });
         if (!queued) {
-            webui_log::warn("StrategyDecision: last stage sid {} not queued: stop", sid);
-            (*shared)(0);
+            webui_log::warn("StrategyDecision: last stage sid {} not queued: fallback", sid);
+            (*shared)(-1);
             return;
         }
         webui_log::info("StrategyDecision: last stage send sid {} caller {:#x} ({}) options {}", sid, caller, in.name,

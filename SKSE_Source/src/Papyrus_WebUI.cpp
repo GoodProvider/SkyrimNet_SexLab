@@ -252,6 +252,11 @@ namespace PapyrusBindings_WebUI
         Hud::LastStageHide();
     }
 
+    void LastStage_SetMid(RE::StaticFunctionTag*, bool mid)
+    {
+        Hud::LastStageSetMid(mid);
+    }
+
     std::int32_t LastStage_Index(RE::StaticFunctionTag*)
     {
         return Hud::LastStageIndex();
@@ -2085,6 +2090,7 @@ namespace PapyrusBindings_WebUI
         a_vm->RegisterFunction("ConsumeOpenSceneCreator", scriptName, ConsumeOpenSceneCreator);
         a_vm->RegisterFunction("LastStage_Show", scriptName, LastStage_Show);
         a_vm->RegisterFunction("LastStage_Hide", scriptName, LastStage_Hide);
+        a_vm->RegisterFunction("LastStage_SetMid", scriptName, LastStage_SetMid);
         a_vm->RegisterFunction("LastStage_Index", scriptName, LastStage_Index);
         a_vm->RegisterFunction("LastStage_DrivenActor", scriptName, LastStage_DrivenActor);
         a_vm->RegisterFunction("LastStage_Request", scriptName, LastStage_Request);

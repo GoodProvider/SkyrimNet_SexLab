@@ -389,10 +389,21 @@ schema:
       category: "Scene HUD"
       supportsOverride: false
 
-    - name: "Take control key"
-      path: "sexlab.hud.key_take_control"
+    - name: "Auto play / control key"
+      path: "sexlab.hud.key_auto_play"
       type: "hotkey"
-      description: "In your own scene: switches auto play on or off (the AI plays you: strategy, keys and lines). Aimed at an NPC in another scene: you drive that NPC with the HUD keys; press again to let go. Default Num *."
+      description: "In your own scene: switches auto play on or off (the AI plays you: strategy, keys and lines). Aimed at an NPC in another scene: you drive that NPC with the HUD keys; press again to let go. Default Num / (was Num *, the old take control key: set it again here if you had changed it)."
+      min: 1
+      max: 255
+      required: false
+      defaultValue: 111
+      category: "Scene HUD"
+      supportsOverride: false
+
+    - name: "Options key"
+      path: "sexlab.hud.key_options"
+      type: "hotkey"
+      description: "Mid-scene: the NPC picks a line from the scene's choice list (end, cuddle, vaginal, oral, ...) while the animation keeps playing; the list appears and the cell reads next. Press again to start the highlighted line (the slower / faster keys move up and down, Num 4 closes the list). Also selects on the last-stage list. Default Num *."
       min: 1
       max: 255
       required: false

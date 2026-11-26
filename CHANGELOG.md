@@ -2,6 +2,11 @@
 
 ## Unreleased — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
 
+### Options key (Num \*), auto play on Num /
+- Auto play / take control moved from Num \* to **Num /**: new dashboard setting `sexlab.hud.key_auto_play` (VK 111, Num /) replaces `sexlab.hud.key_take_control` (a saved custom key must be set again). The HUD cell moved to the top row over Num 8.
+- New **options key** `sexlab.hud.key_options` (VK 106, Num \*, cell over Num 9). Mid-scene, `Scene.Options_Request` asks the NPC (`last_stage.prompt` with `mid_scene`) for a line of the choice list while the animation keeps playing: no stage hold, no deadline. The list comes up on the pick, and the cell reads *next*. Num \* starts the line, Num -/+ move, Num 4 closes it, and Num 6 / Enter / Space keep their jobs (`Hud` `g_listMid`, native `LastStage_SetMid`). On the final stage it becomes the last-stage list on the same line (`LastStage_MidToLast`), with no new decision. Num \* also selects on the last-stage list.
+- `StrategyDecision::RequestLastStage` returns -1 (was 0, stop) on every failure. The options list then highlights its first non-stop line; the last-stage list still maps it to stop.
+
 ### Prepare list
 - After a prepare the player sees the full last-stage list; only the NPC is limited. `LastStage_BuildLines` no longer returns early: it builds the cast's normal lines, then `LastStage_PrepareAi` (was `LastStage_PrepareLines`) sets `list_ai` to stop + the prepare's vaginal (and anal for a cock) keys, appending a prepare line the full list left out (anatomy, creature pair). The `LastStage_AiLimited` pass is still skipped after a prepare. Before, a cock prepare showed the player only End scene / Start vaginal / Start anal.
 

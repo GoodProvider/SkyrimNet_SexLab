@@ -870,6 +870,16 @@ Function LastStage_OnDecision(int scene_sid, int choice)
     endif
 EndFunction
 
+; C++ options key (Hud OnOptions): the scene's NPC picks a line of the choice list mid-scene. unused: 0.
+Function Options_Request(int scene_sid, int unused)
+    SkyrimNet_SexLab_Scene sl_scene = GetSceneBySid(scene_sid)
+    if sl_scene
+        sl_scene.Options_Request()
+    else
+        SkyrimNet_SexLab_WebUI.LastStage_SetMid(false)
+    endif
+EndFunction
+
 Function LastStage_OnMove(int scene_sid, int choice)
     SkyrimNet_SexLab_Scene sl_scene = GetSceneBySid(scene_sid)
     if sl_scene

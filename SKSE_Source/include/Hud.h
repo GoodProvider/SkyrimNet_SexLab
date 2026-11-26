@@ -45,6 +45,9 @@ namespace Hud
     void LastStageShow(int index, std::uint32_t advanceKey, const std::string& nextName = {},
         const std::vector<std::string>& lines = {});
     void LastStageHide();
+    /// The list is the mid-scene options list (Scene.Options_Request): only the options key selects (not Enter,
+    /// next or Advance), and the stage cells keep their normal labels. Cleared by LastStageHide.
+    void LastStageSetMid(bool mid);
     int LastStageIndex();
     /// The NPC the player is driving (take control), or nullptr.
     RE::Actor* LastStageDrivenActor();

@@ -51,9 +51,10 @@ namespace StrategyDecision
         const std::string& potionName, std::function<void(bool)> done);
     /// Game thread. Last stage of a scene: the caller NPC picks the next line (prompts/decisions/sexlab/last_stage.prompt).
     /// done(line) on the game thread, exactly once. optionsJson (Scene.LastStage_OptionsJson):
-    /// {"options":[{"line","key","act","giver","receiver","part"}], "victim", "aggressor"}: the lines the NPC may pick;
-    /// done gets the picked option's line (the Scene's line index). Empty: the old five keys (0 stop, 1 cuddle,
-    /// 2 vaginal, 3 oral, 4 anal). No provider, a failed request, or an unknown answer: 0 (stop).
+    /// {"options":[{"line","key","act","giver","receiver","part"}], "victim", "aggressor", "prepared", "mid_scene"}: the
+    /// lines the NPC may pick; done gets the picked option's line (the Scene's line index). Empty: the old five keys
+    /// (0 stop, 1 cuddle, 2 vaginal, 3 oral, 4 anal). mid_scene: asked with the options key while the scene plays.
+    /// No provider, a failed request, or an unknown answer: -1 (the Scene picks its fallback line).
     /// Not gated by sexlab.minigame.decision_strategy.
     void RequestLastStage(std::int32_t sid, RE::FormID caller, bool playerInScene, const std::string& castNames,
         const std::string& optionsJson, std::function<void(int)> done);

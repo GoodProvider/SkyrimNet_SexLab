@@ -42,9 +42,12 @@ namespace Hud
         // Dashboard hotkeys (VK), defaults on the numpad laid out like the HUD grid, plus PgUp / PgDn
         // (pos_up / pos_down) in a column left of it.
         // Num 3 is SexLab's free camera (display only), Num 7 is SkyrimNet's. Focus keys 1-4 are fixed.
-        // take_control (Num *) also works outside the HUD (crosshair NPC scene).
+        // take_control (Num /: auto play / control an NPC) also works outside the HUD (crosshair NPC scene). It moved
+        // from Num * (sexlab.hud.key_take_control) to a new path so a saved Num * does not clash with options.
+        // options (Num *): asks the NPC for a line of the choice list mid-scene; while a list is up it selects.
         constexpr KeyBinding kBindings[] = {
-            { "take_control", "sexlab.hud.key_take_control", VK_MULTIPLY, false },
+            { "take_control", "sexlab.hud.key_auto_play", VK_DIVIDE, false },
+            { "options", "sexlab.hud.key_options", VK_MULTIPLY, false },
             { "pos_up", "sexlab.hud.key_pos_up", VK_PRIOR, false },
             { "pos_down", "sexlab.hud.key_pos_down", VK_NEXT, false },
             { "end", "sexlab.hud.key_end", VK_NUMPAD2, false },
@@ -97,6 +100,8 @@ namespace Hud
         std::uint32_t g_listUp = kNumMinusDx;   // replaced by the slower binding when it is set
         std::uint32_t g_listDown = kNumPlusDx;  // replaced by the faster binding when it is set
         std::uint32_t g_listAdvance = 0;        // SexLab's Advance key, from Papyrus
+        bool g_listMid = false;          // the list is the mid-scene options list (Scene.Options_Request)
+        bool g_optionsPending = false;   // options pressed, the NPC is deciding (cleared when a list shows or hides)
 
         // Aid cell: whether the player has an affordable healing / stamina spell or a potion (inventory scan,
         // refreshed at most every kAidCheckInterval seconds).
@@ -600,6 +605,26 @@ namespace Hud
             webui_log::info("Hud: took control of {:#x} (scene {})", g_anchor, sid);
         }
 
+        // Options key (HUD up, no list): the acting actor's scene asks its NPC for a line of the choice list while
+        // the animation plays (Scene.Options_Request). While a list is up the list keys run first and this key
+        // selects (BindListKeys).
+        void OnOptions()
+        {
+            RE::Actor* acting = Acting();
+            std::int32_t sid = 0;
+            if (!acting || !OrgasmEngine::SceneIdOf(acting, sid))
+                return;
+            {
+                std::lock_guard lock(g_lock);
+                if (g_listOpen || g_optionsPending)
+                    return;
+                g_optionsPending = true;
+                g_lastPush.clear();
+            }
+            webui_log::info("Hud: options requested (scene {})", sid);
+            PapyrusBindings_WebUI::DispatchManagerMethodIntInt("Options_Request", sid, 0);
+        }
+
         // AnimEngine scene keys: the anchor's scene (the HUD's acting actor), else the player's, else the newest one
         // (as the debug panel).
         void OnAnimKey(const std::string& ctl, RE::Actor* anchor)
@@ -707,6 +732,8 @@ namespace Hud
             std::uint32_t down = kNumPlusDx;
             std::uint32_t next = 0;
             std::uint32_t advance = 0;
+            std::uint32_t options = 0;
+            bool mid = false;
             {
                 std::lock_guard lock(g_lock);
                 const auto boundOr = [](const char* control, std::uint32_t fallback) {
@@ -719,6 +746,8 @@ namespace Hud
                 g_listDown = down;
                 next = boundOr("next", 0);
                 advance = g_listAdvance;
+                options = boundOr("options", 0);
+                mid = g_listMid;
             }
             constexpr std::uint32_t kEnter = 0x1C;  // main Enter, not the numpad Enter the Aid cell uses
             const KeyCallback select = []() {
@@ -735,11 +764,17 @@ namespace Hud
             // HUD next and SexLab's Advance select too: on the final stage next does nothing and Advance ends the
             // scene. Stripped with the other list keys, so SexLab does not see them. Up / down win a clash. They are
             // the slower / faster keys: KeyHandler runs list keys first, so those keys do not change the style here.
-            keys[kEnter] = select;
-            if (next != 0)
-                keys[next] = select;
-            if (advance != 0)
-                keys[advance] = select;
+            // The mid-scene options list: only the options key selects, so Enter, next and Advance keep their jobs
+            // while the animation plays on.
+            if (!mid) {
+                keys[kEnter] = select;
+                if (next != 0)
+                    keys[next] = select;
+                if (advance != 0)
+                    keys[advance] = select;
+            }
+            if (options != 0)
+                keys[options] = select;
             keys[up] = []() { MoveList(-1); };
             if (down != up)
                 keys[down] = []() { MoveList(1); };
@@ -772,6 +807,8 @@ namespace Hud
                 KeyCallback cb;
                 if (ctl == "take_control") {
                     cb = []() { OnTakeControl(); };
+                } else if (ctl == "options") {
+                    cb = []() { OnOptions(); };
                 } else if (ctl == "calm") {
                     cb = []() { OnArouseOrCalm(false); };
                 } else if (ctl == "arouse") {
@@ -1003,6 +1040,8 @@ namespace Hud
             g_listIndex = 0;
             g_listNextName.clear();
             g_listLines.clear();
+            g_listMid = false;
+            g_optionsPending = false;
         }
         KeyHandler::GetSingleton()->SetListActive(false);
         std::lock_guard lock(g_lock);
@@ -1221,13 +1260,31 @@ namespace Hud
         } else {
             j["takeControlLabel"] = "auto";
         }
+        // Options cell: next while a list is up (a press selects), ... while the NPC decides, else options.
+        {
+            bool pending = false;
+            bool mid = false;
+            {
+                std::lock_guard lock(g_lock);
+                pending = g_optionsPending;
+                mid = g_listMid;
+            }
+            j["optionsLabel"] = listVisible ? "next" : pending ? "\xE2\x80\xA6" : "options";  // U+2026
+            j["optionsPending"] = pending && !listVisible;
+            j["listMid"] = listVisible && mid;
+        }
         j["acting"] = controlling ? NameOf(acting) : "";
         const bool scenePaused = OrgasmEngine::IsScenePaused(acting);
         j["paused"] = scenePaused;
         // Stage mode (Scene.StageMode_Cycle): "enjoy" greys Num 4 / 5 / 6 (a press switches to timers); "timer" and
         // "last" (the last stage, or the end list up) do not.
         std::string stageMode = OrgasmEngine::StageModeOf(acting);
-        if (listVisible) {
+        bool listMid = false;
+        {
+            std::lock_guard lock(g_lock);
+            listMid = g_listMid;
+        }
+        if (listVisible && !listMid) {
             stageMode = "last";
         }
         j["stageMode"] = stageMode;
@@ -1304,6 +1361,7 @@ namespace Hud
             g_listIndex = RowOfChoice(index);
             row = g_listIndex;
             g_listAdvance = advanceKey;
+            g_optionsPending = false;
             g_lastPush.clear();
         }
         BindListKeys();
@@ -1317,12 +1375,32 @@ namespace Hud
             g_listOpen = false;
             g_listNextName.clear();
             g_listLines.clear();
+            g_listMid = false;
+            g_optionsPending = false;
             g_lastPush.clear();
         }
         KeyHandler::GetSingleton()->SetListActive(false);
         if (UiEngine::HudIsValid()) {
             UiEngine::HudInvokeJS("lastStageHide();");
         }
+    }
+
+    void LastStageSetMid(bool mid)
+    {
+        bool open = false;
+        {
+            std::lock_guard lock(g_lock);
+            // false also ends a pending options press (Scene.Options_Request refused it, or the list closed).
+            if (!mid)
+                g_optionsPending = false;
+            g_lastPush.clear();
+            if (g_listMid == mid)
+                return;
+            g_listMid = mid;
+            open = g_listOpen;
+        }
+        if (open)
+            BindListKeys();
     }
 
     int LastStageIndex()

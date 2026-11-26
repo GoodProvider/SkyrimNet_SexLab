@@ -33,11 +33,11 @@ While this overlay is open, other mods’ hotkeys (including SexLab stage/adjust
 
 ## Scene keys (numpad + PgUp / PgDn)
 
-These keys work while you are in a scene, or while you control an NPC in another scene with **Num \*** (below). They work with NumLock on or off.
+These keys work while you are in a scene, or while you control an NPC in another scene with **Num /** (below). They work with NumLock on or off.
 
 ```
 ---------------------------------------------------------------------
-|            |               |         |               | * control|
+|            |               | / auto  | * options     |          |
 | PgUp PosUp | 7 (SkyrimNet) | 8 calm  | 9 arouse      | - slower |
 | PgDn PosDn | 4 previous    | 5 pause | 6 next        | + faster |
 |            | 1 deny        | 2 end   | 3 free camera |          |
@@ -45,7 +45,7 @@ These keys work while you are in a scene, or while you control an NPC in another
 ---------------------------------------------------------------------
 ```
 
-Num 3 is SexLab's own **Toggle Free Camera** key, set in the SexLab MCM; this mod doesn't bind it, but the HUD shows it. Num 7 is left for SkyrimNet. Num 0 and Num / are free.
+Num 3 is SexLab's own **Toggle Free Camera** key, set in the SexLab MCM; this mod doesn't bind it, but the HUD shows it. Num 7 is left for SkyrimNet. Num 0 is free.
 
 The dashboard can't tell Num Enter from the main Enter key: a hotkey set to Enter always means **Num Enter**.
 
@@ -62,8 +62,8 @@ While you are in a SexLab scene, a small HUD appears in the upper left, where th
 - **Controls:** a fixed grid laid out like the numpad. Each label names what pressing its key will do.
 
   ```
-                                       Num *
-                                       auto
+                     Num /    Num *
+                     auto     options
    PgUp     Num 7    Num 8    Num 9    Num -
    PosUp             calm     arouse   gentle
    PgDn     Num 4    Num 5    Num 6    Num +
@@ -76,7 +76,8 @@ While you are in a SexLab scene, a small HUD appears in the upper left, where th
 
   Num 7 is dimmed with no label (it belongs to SkyrimNet).
 
-  - **Num \*** (*auto* / *control*) hands your scene to the AI or takes it back. See [Take control and auto play](#take-control-and-auto-play).
+  - **Num /** (*auto* / *control*) hands your scene to the AI or takes it back. See [Take control and auto play](#take-control-and-auto-play).
+  - **Num \*** (*options* / *next*) asks the NPC what to do next, while the animation keeps playing. The cell reads *…* while they decide. Then the choice list (the same lines as the last stage, below) comes up on their pick, and the cell reads *next*. Num - / Num + move up and down, and **Num \*** starts the highlighted line (End scene ends the scene). Num 6 still steps the stage, and Enter / Space keep their normal jobs. **Num 4** closes the list and stays on the current stage. The stages keep moving while the list is up. If the final stage comes first, the list stays as the last-stage list on the same line: the stage is held and the NPC isn't asked again. If the AI can't answer (AI off, an error, or no NPC to ask), the line after End scene is highlighted. Pressed on the final stage, it opens the normal last-stage list. On any list, Num \* selects too.
   - **Num 2** ends the scene.
   - **Num .** (*ask*) opens the **Ask / Order / Punish** panel. It works in every scene, whatever your role. The cell reads *ask*.
     - **Ask / order:** "*subject* *asks* / *orders* *object* to *request*." The **request** lists what the object can be asked to do right now, in the words of the strategy ("be passive and let things happen", "arouse Bob"), or **custom** (type your own words). It works in the mini-game, on NPCs the AI plays. It is narrated ("Bob orders Nina to be passive and let things happen."), the AI decides what Nina does, and she answers on her own line: "Nina agrees to Bob's request to …" or "Nina refuses Bob's request to …". A refusal is remembered as something she can be punished for.
@@ -122,7 +123,7 @@ While you are in a SexLab scene, a small HUD appears in the upper left, where th
   - **Picking with the Description Editor** (Animation Selection on): nothing is preselected, the animation chain is hidden, a click on a row picks that animation, and **continue** stays greyed until you pick. The list closes as soon as the new animation is set. The gender filter starts on the line's orgasm mode (oral or clean to Bob: Bob orgasm; cuddle: none orgasms) and falls back to gender, then any. A clean line starts with the **clean** word on. When the list's timer runs out on a line, the editor opens too; if you cancel it, the next timeout picks an animation for you.
   - **The NPC's choice:** you always get every line. Once someone has reached their orgasm limit, the NPC may only pick End scene, Cuddle or Clean (in a victim scene, only the victim cleaning the aggressor).
 
-  **Num -** moves up a line and **Num +** moves down (the slower and faster keys, if you rebound them); **Enter**, **Num 6** (the *next* cell), or SexLab's advance key (**Space** by default) selects it. While the list is up, these two keys don't change the style: the style cells are dimmed, and lit *up* and *down* cells appear to their right. The *up* and *down* cells aren't shown at any other time. The current line is fully opaque (opacity 1); the others are at opacity 0.3. The line above the current one is marked with the up key (**-**) and the line below with the down key (**+**), so you can see which key reaches which line; a rebound key shows its own name. It is not one of the HUD groups, so it stays up when enjoyment, controls, and the mini-game are off. If the stage runs out, the current line is selected: a line that starts a new animation picks one at random, without opening a menu, and the scene stops if nothing matches. If the scene has an animation chain (built in the Scene Creator or the Description Editor's Animation Selection), the NPC isn't asked: the chain's next animation is the list's top line, "Next: <animation name>", and it is already selected, so the scene runs on if you do nothing. The other lines work as usual. At the last stage of the chain's last animation, the **last animation** setting decides: **end** preselects Stop, **loop** shows the first animation as the next one, and **NPC choice** asks the NPC as described above. AnimEngine scenes have no list; the HUD end key still stops them.
+  **Num -** moves up a line and **Num +** moves down (the slower and faster keys, if you rebound them); **Enter**, **Num 6** (the *next* cell), **Num \*** (the options cell, which reads *next*), or SexLab's advance key (**Space** by default) selects it. While the list is up, these two keys don't change the style: the style cells are dimmed, and lit *up* and *down* cells appear to their right. The *up* and *down* cells aren't shown at any other time. The current line is fully opaque (opacity 1); the others are at opacity 0.3. The line above the current one is marked with the up key (**-**) and the line below with the down key (**+**), so you can see which key reaches which line; a rebound key shows its own name. It is not one of the HUD groups, so it stays up when enjoyment, controls, and the mini-game are off. If the stage runs out, the current line is selected: a line that starts a new animation picks one at random, without opening a menu, and the scene stops if nothing matches. If the scene has an animation chain (built in the Scene Creator or the Description Editor's Animation Selection), the NPC isn't asked: the chain's next animation is the list's top line, "Next: <animation name>", and it is already selected, so the scene runs on if you do nothing. The other lines work as usual. At the last stage of the chain's last animation, the **last animation** setting decides: **end** preselects Stop, **loop** shows the first animation as the next one, and **NPC choice** asks the NPC as described above. AnimEngine scenes have no list; the HUD end key still stops them.
 - **The last stage** (stages following enjoyment): the final stage after the main actor's orgasm, or after the aggressor's orgasm in a scene with a victim.
   - The animation stays there, whatever anyone's enjoyment, until you pick a line, press **Num 4**, or the list's time runs out.
   - Whoever orgasmed doesn't drop to 0 at once: their bar sinks at a steady rate (**Afterglow drain**, Scene ending, default 10 seconds from 100 to 0), the same in every scene. The list's time runs out when the bars reach 0, and never gives you less than 4 seconds. Picking a line sets the bars to 0.
@@ -148,9 +149,9 @@ While you are in a SexLab scene, a small HUD appears in the upper left, where th
 
 ## Take control and auto play
 
-**Num \*** (dashboard **Scene HUD** / **Take control key**) does one of two things:
+**Num /** (dashboard **Scene HUD** / **Auto play / control key**) does one of two things. It was **Num \*** before 2026-11-25 (now the options key). The key moved to a new dashboard setting, so if you had changed the old take control key, set it again.
 
-- **In your own scene: auto play.** Press it and the cell reads *control*: the AI now plays you like an NPC. Your HUD row shows the strategy it picked. After anyone in the scene speaks, it decides how you behave, whether you press a key (next or previous stage, swap roles, slower, faster, pause, deny or allow someone, end, aid, punish), what you pick in the Aid or Punish panel (auto play gives no reason), and whether you answer (SkyrimNet writes and speaks your line). It rarely presses anything, at most one key and one line every 5 seconds, and ending the scene needs a confident answer. You can still press any key yourself. Press **Num \*** again (*auto*) to take back control. Auto play stays on for your later scenes (and across saves) until you press **Num \*** again, so a scene you leave alone ends the usual way: the last orgasm at the end of the second-to-last stage, then the final stage until the reply to it has played (30 s at most). It needs the Multi-Orgasm Mini-game with **Strategy decisions** on and a SkyrimNet decisions provider.
-- **Not in a scene: control an NPC.** Aim at someone in a scene and press it. The HUD appears for that scene and reads "as *name*". You join their scene as yourself: arouse and calm cost your own stamina and magicka (your bars show under the actors), Ask / Order / Punish and Aid are your actions ("Bob slaps Nina …"), and the stage, speed, pause, swap, end and deny keys work on their scene. The NPC keeps playing their own strategy. They still press, decide, and answer your asks and orders. The focus starts on someone else in the scene (1-4 to change it). Press **Num \*** again to let go; ending the scene, or starting one of your own, lets go too. SexLab's own thread control (`N`) is not used, so the scene keeps its normal stage timing.
+- **In your own scene: auto play.** Press it and the cell reads *control*: the AI now plays you like an NPC. Your HUD row shows the strategy it picked. After anyone in the scene speaks, it decides how you behave, whether you press a key (next or previous stage, swap roles, slower, faster, pause, deny or allow someone, end, aid, punish), what you pick in the Aid or Punish panel (auto play gives no reason), and whether you answer (SkyrimNet writes and speaks your line). It rarely presses anything, at most one key and one line every 5 seconds, and ending the scene needs a confident answer. You can still press any key yourself. Press **Num /** again (*auto*) to take back control. Auto play stays on for your later scenes (and across saves) until you press **Num /** again, so a scene you leave alone ends the usual way: the last orgasm at the end of the second-to-last stage, then the final stage until the reply to it has played (30 s at most). It needs the Multi-Orgasm Mini-game with **Strategy decisions** on and a SkyrimNet decisions provider.
+- **Not in a scene: control an NPC.** Aim at someone in a scene and press it. The HUD appears for that scene and reads "as *name*". You join their scene as yourself: arouse and calm cost your own stamina and magicka (your bars show under the actors), Ask / Order / Punish and Aid are your actions ("Bob slaps Nina …"), and the stage, speed, pause, swap, end and deny keys work on their scene. The NPC keeps playing their own strategy. They still press, decide, and answer your asks and orders. The focus starts on someone else in the scene (1-4 to change it). Press **Num /** again to let go; ending the scene, or starting one of your own, lets go too. SexLab's own thread control (`N`) is not used, so the scene keeps its normal stage timing.
 
 All HUD keys are rebindable in the dashboard. While the HUD is up they don't reach SexLab or the game, so a key you share with a SexLab key only does the HUD action.

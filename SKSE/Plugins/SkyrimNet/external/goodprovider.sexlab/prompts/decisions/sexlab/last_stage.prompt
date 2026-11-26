@@ -1,13 +1,15 @@
-{# Decision template: what a SexLab scene should do when its last stage is reached. Sent by
+{# Decision template: what a SexLab scene should do when its last stage is reached, or mid-scene when the player
+   presses the options key (mid_scene true: the animation keeps playing). Sent by
    SkyrimNet_SexLab.dll (StrategyDecision.cpp RequestLastStage) through PublicSendCustomDecisionToLLM.
    The player sees the chosen line already selected and can change it. An NPC-only scene applies the
-   line when the stage time runs out. A failed or invalid answer is Stop.
+   line when the stage time runs out. A failed or invalid answer is Stop (mid-scene: the first line after stop).
    Rendered into a decisions request, never into chat messages.
 
    Context pushed by the game: focus_uuid, focus_name (the NPC deciding), player_in_scene, cast_names,
    timeline [lines, oldest first], options [{line, key, act, giver, receiver, part}] (the lines this NPC may pick,
    Scene.LastStage_OptionsJson; act: stop / cuddle / vaginal / oral / anal / clean / continue; giver does it to
-   receiver; part: cock / pussy), victim_name / aggressor_name ("" unless the scene has a victim), prepared ("" unless a prepare just ended: then only stop and the sex it leads to are offered).
+   receiver; part: cock / pussy), victim_name / aggressor_name ("" unless the scene has a victim), prepared ("" unless a prepare just ended: then only stop and the sex it leads to are offered),
+   mid_scene (true when asked with the options key before the last stage).
    Once an actor has reached their orgasm limit the game only offers stop / cuddle / clean (in a victim scene, only
    the victim cleaning the aggressor). The game reads the chosen key back: keep each o.key exactly as given.
    An empty options list (older game scripts) falls back to stop / cuddle / vaginal / oral / anal. #}
@@ -52,11 +54,13 @@ Nothing has happened yet.
 [ end state ]
 
 [ question next choice ]
-The scene has reached its last stage. Decide what {{ focus_name }} wants to happen next.
-{% if _dom_slave %}Follow `dom_instructions` for how {{ focus_name }} obeys and feels; it outweighs their usual preferences.
+{% if mid_scene %}The scene is still going. Decide what {{ focus_name }} wants to do next: go on into one of these acts, or stop.
+{% else %}The scene has reached its last stage. Decide what {{ focus_name }} wants to happen next.
+{% endif %}{% if _dom_slave %}Follow `dom_instructions` for how {{ focus_name }} obeys and feels; it outweighs their usual preferences.
 {% endif %}Base it on what is happening (`scene`) and what {{ focus_name }} has thought, said and experienced (`timeline`), recent events over older ones.
 {% if prepared != "" %}{{ prepared }} to get ready for sex: the choice is between that sex and stopping.
 {% endif %}{% if victim_name != "" %}{{ victim_name }} is the victim and {{ aggressor_name }} the aggressor: the choice is the aggressor's, not the victim's.
+{% else if mid_scene %}Stop only when they want the scene to end now. Cuddle when they want to stay close without sex.
 {% else %}Stop when they are done, uncomfortable, or the scene should end. Cuddle when they want to stay close without sex.
 {% endif %}[ criteria ]
 {% if length(options) > 0 %}

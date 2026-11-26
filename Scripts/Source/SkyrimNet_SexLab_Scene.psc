@@ -217,6 +217,11 @@ bool list_holding = false
 bool list_held_timer = false
 bool list_switching = false
 bool list_prepared = false
+; Options key (2026-11-25): list_options = the list came from Options_Request (an LLM failure falls back to the first
+; non-stop line, not stop); list_mid = it is up mid-scene (no stage hold, only the options key selects). Reaching the
+; final stage turns it into the last-stage list (LastStage_MidToLast): list_mid clears, list_options stays.
+bool list_options = false
+bool list_mid = false
 String list_preset_json = ""
 ; The list line the Description Editor was opened for (LastStage_OpenEditor); -1 none. Its pick arms a clean and puts
 ; the cast in the line's order (WebUI_SwitchToRegistry), as LastStage_TrySwitch does for a direct switch.
@@ -4230,6 +4235,10 @@ String Function LastStage_OptionsJson()
         prepared = GetDisplayName(prep_giver)+" just prepared "+GetDisplayName(prep_receiver)+"'s "+prep_part+" with "+PossessivePronoun(prep_giver)+" mouth"
     endif
     JMap.setStr(obj, "prepared", prepared)
+    ; Options key mid-scene: the prompt asks what they want next while the scene plays (JContainers: 1, no bool).
+    if list_mid
+        JMap.setInt(obj, "mid_scene", 1)
+    endif
     String json = ObjectToLowerCaseKeyJson(obj)
     JValue.release(obj)
     return json
@@ -4324,8 +4333,74 @@ String Function LastStage_ChainAct()
     return "cuddle"
 EndFunction
 
+; Options key (Hud OnOptions, 2026-11-25): mid-scene, the NPC picks a line of the choice list while the animation keeps
+; playing (no stage hold, no deadline). The list comes up on that line and the options key starts it; Num 4 closes it.
+; On the final stage this is the normal last-stage list (LastStage_Begin).
+Function Options_Request()
+    if thread == None || thread.Animation == None || back_pending != 0 || list_phase != 0 || clean_active || !LastStage_SeesList()
+        Trace("Options_Request", "ignored: phase:"+list_phase+" clean:"+clean_active+" back:"+back_pending)
+        SkyrimNet_SexLab_WebUI.LastStage_SetMid(false)
+        return
+    endif
+    if IsSexLabPPlus() && !SkyrimNet_SexLab_Utilities.IsSexLabPPlusSupported()
+        SkyrimNet_SexLab_WebUI.LastStage_SetMid(false)
+        return
+    endif
+    if IsFinalStage()
+        Trace("Options_Request", "final stage: last-stage list")
+        SkyrimNet_SexLab_WebUI.LastStage_SetMid(false)
+        LastStage_Begin()
+        return
+    endif
+    LastStage_BuildLines()
+    list_anim = thread.Animation.Registry
+    list_options = true
+    list_mid = true
+    list_ui = true
+    list_npc_only = false
+    SkyrimNet_SexLab_WebUI.LastStage_SetMid(true)
+    Actor caller = LastStage_Caller()
+    list_phase = 1
+    if caller == None || LastStage_AiCount() <= 1
+        Trace("Options_Request", "no npc decision (caller:"+GetDisplayName(caller)+" ai:"+LastStage_AiCount()+"): fallback line")
+        LastStage_OnDecision(-1)
+        return
+    endif
+    SkyrimNet_SexLab_WebUI.LastStage_Request(sid, caller, LastStage_CastNames(), thread.HasPlayer, LastStage_OptionsJson())
+    RegisterForSingleUpdate(1.0)
+    Trace("Options_Request", "asking "+GetDisplayName(caller)+" lines:"+list_count+" ai:"+LastStage_AiCount()+" stage:"+thread.Stage)
+EndFunction
+
+; The options list reached the final stage: it becomes the last-stage list on the same line, without a new decision.
+; Hold the stage as LastStage_Begin does; the deadline rules apply from here (none while the player sees the list).
+Function LastStage_MidToLast()
+    if list_ui && list_phase == 2
+        int live = SkyrimNet_SexLab_WebUI.LastStage_Index()
+        if live >= 0
+            list_index = live
+        endif
+    endif
+    list_mid = false
+    SkyrimNet_SexLab_WebUI.LastStage_SetMid(false)
+    LastStage_Hold()
+    if list_phase == 2
+        LastStage_Snapshot()
+        if list_ui
+            LastStage_ShowList(list_index)
+        endif
+    endif
+    Trace("LastStage_MidToLast", "options list kept on the final stage, line:"+list_index+" phase:"+list_phase)
+EndFunction
+
 Function LastStage_Begin()
     if thread == None || thread.Animation == None || back_pending != 0
+        return
+    endif
+    ; The options list is up for this animation (Ending_EndState / Consider reached the final stage): keep it.
+    if list_options && list_phase != 0 && !ending_mid && list_anim == thread.Animation.Registry
+        if list_mid
+            LastStage_MidToLast()
+        endif
         return
     endif
     ; P+ < 2.17: the list cannot hold the stage and its stop path ends the animation itself (races P+'s end).
@@ -4434,6 +4509,8 @@ Function LastStage_Begin()
 EndFunction
 
 Function LastStage_Close()
+    list_options = false
+    list_mid = false
     ending_mid = false
     ending_released_drained = false
     list_phase = 0
@@ -6202,7 +6279,8 @@ Function LastStage_SwitchFailed()
     if clean_pending && !clean_active
         Clean_Clear()
     endif
-    if list_phase != 0
+    ; The options list mid-scene never held the stage.
+    if list_phase != 0 && !list_mid
         LastStage_Hold()
     endif
 EndFunction
@@ -6219,6 +6297,18 @@ Function LastStage_Consider()
     String reg = ""
     if thread.Animation
         reg = thread.Animation.Registry
+    endif
+    ; Options list (mid-scene): stays up while the stages move; the final stage keeps it as the last-stage list. A new
+    ; animation from elsewhere closes it (its lines were for the old one).
+    if list_mid && list_phase != 0
+        if list_anim != reg
+            LastStage_Close()
+        elseif !IsFinalStage()
+            return
+        else
+            LastStage_MidToLast()
+            return
+        endif
     endif
     ; End state (victim scene): the list stays up on its stage until a pick, Num 4, its timer or a new animation.
     if (ending_end_state || list_after_clean) && list_phase != 0 && list_anim == reg && !IsFinalStage()
@@ -6241,7 +6331,12 @@ Function LastStage_OnDecision(int choice)
         return
     endif
     if choice < 0 || choice >= list_count
+        ; No answer (AI off, failed, no NPC): the options list starts on its first non-stop line, so a habitual press
+        ; does not end the scene; the last-stage list keeps stop.
         choice = 0
+        if list_options && list_count > 1
+            choice = 1
+        endif
     endif
     list_index = choice
     ; A chained animation left (added while the NPC decided): its top line replaces the NPC's choice (even stop).
@@ -6284,17 +6379,19 @@ Event OnPlayerLoadGame()
     list_deadline = 0.0
     list_switching = false
     list_prepared = false
+    ; The HUD forgot the options list's mode with the save.
+    SkyrimNet_SexLab_WebUI.LastStage_SetMid(list_mid)
     if list_phase == 1
         Actor caller = LastStage_Caller()
         if caller == None
-            list_phase = 2
-            list_index = 0
-            LastStage_Snapshot()
+            LastStage_OnDecision(-1)
         else
             SkyrimNet_SexLab_WebUI.LastStage_Request(sid, caller, LastStage_CastNames(), thread != None && thread.HasPlayer, LastStage_OptionsJson())
         endif
     endif
-    LastStage_Hold()
+    if !list_mid
+        LastStage_Hold()
+    endif
     if list_ui && list_phase == 2
         LastStage_ShowList(list_index)
     endif
@@ -9298,6 +9395,12 @@ EndFunction
 bool Function StageStep(int direction)
     if thread == None || thread.Animation == None
         return false
+    endif
+    ; Options list up mid-scene: Num 4 closes it and the stage stays; Num 6 steps the stage as usual.
+    if direction < 0 && list_mid && list_phase != 0
+        Trace("StageStep", "options list closed, stage "+thread.Stage+" kept")
+        LastStage_Close()
+        return true
     endif
     if LastStage_Active()
         return LastStage_Step(direction)

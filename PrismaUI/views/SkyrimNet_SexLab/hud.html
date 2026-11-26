@@ -186,9 +186,9 @@
         .ctl.blocked, .ctl.dim { opacity: 0.4; }
         td.lock { width: 1.2em; text-align: center; }
         .ctl.blocked .label .text { text-decoration: line-through; }
-        /* Take control of an NPC: "as <name>" across the four left columns of the top row. */
+        /* Take control of an NPC: "as <name>" across the two left columns of the top row (Num / and Num * follow). */
         .acting {
-            grid-column: 1 / span 4;
+            grid-column: 1 / span 2;
             justify-self: end;
             align-self: center;
             color: var(--accent);
@@ -289,9 +289,9 @@
         const COLUMN_LABELS = [
             ['', 'PosUp', 'PosDn'],
             ['', 'prev', 'deny', 'allow'],
-            ['calm', 'pause', 'play', 'enjoy', 'timer', 'end'],
-            ['arouse', 'next', 'free ' + CAM, 'lock ' + CAM, 'ask'],
-            SPEED_NAMES.concat([NO_STEP, 'auto', 'control', 'release', 'aid']),
+            ['auto', 'control', 'release', 'calm', 'pause', 'play', 'enjoy', 'timer', 'end'],
+            ['options', '…', 'arouse', 'next', 'free ' + CAM, 'lock ' + CAM, 'ask'],
+            SPEED_NAMES.concat([NO_STEP, 'aid']),
             ['up', 'down'],
         ];
 
@@ -476,7 +476,7 @@
             document.getElementById('enjoyment').classList.toggle('visible', enjoyOn);
 
             // Controls part, PgUp/PgDn column + numpad grid. Each label names what a press does.
-            //   <as npc>                         auto|control          (Num *: take control)
+            //   <as npc>         auto   options                        (Num /: auto play / take control; Num *: options|next)
             //   PosUp   (Num 7)  calm   arouse   <slower step>  up     (up / down: list open, on the slower / faster keys)
             //   PosDn   prev     pause  next     <faster step>  down
             //           deny     end    free 📷
@@ -486,18 +486,25 @@
             const mgcOff = cOff || !g.minigame;
             const listOpen = !!(state.lastStage && state.lastStage.open);
             const listKey = listOpen ? { cls: 'list-key' } : { off: true };
+            // The mid-scene options list: only the options key selects, so Num 6 keeps its stage job and label.
+            const listMid = listOpen && !!state.listMid;
             const fa = actors[state.focus];
             const slower = state.slower || '', faster = state.faster || '';
             let c = '';
-            // Top row: "as <npc>" while driving an NPC; take control. auto = hand to AI; control = take back from
-            // auto play; release = stop driving an NPC.
+            // Top row: "as <npc>" while driving an NPC; take control over Num 8 (Num /). auto = hand to AI; control =
+            // take back from auto play; release = stop driving an NPC. Options over Num 9 (Num *): options = ask the
+            // NPC for a line of the choice list; ... = deciding; next = start the highlighted line (a list is up).
             if (state.acting && !cOff) {
                 c += '<span class="acting">as ' + esc(state.acting) + '</span>';
             } else {
-                for (let i = 0; i < 4; i++) c += ctl(keys, '', '', i, { off: true });
+                for (let i = 0; i < 2; i++) c += ctl(keys, '', '', i, { off: true });
             }
             const tcLabel = state.takeControlLabel || 'auto';
-            c += ctl(keys, 'take_control', tcLabel, 4, { off: cOff });
+            c += ctl(keys, 'take_control', tcLabel, 2, { off: cOff });
+            const optLabel = state.optionsLabel || 'options';
+            c += ctl(keys, 'options', optLabel, 3, listOpen ? { cls: 'list-key' } :
+                { dim: !!state.optionsPending, off: cOff });
+            c += ctl(keys, '', '', 4, { off: true });
             c += ctl(keys, '', '', 5, { off: true });
             c += ctl(keys, 'pos_up', 'PosUp', 0, { off: cOff });
             c += ctl(keys, 'skyrimnet', '', 1, { dim: true, off: cOff });
@@ -510,7 +517,7 @@
             const enjoyMode = state.stageMode ? state.stageMode === 'enjoy' : !!state.stageAuto;
             c += ctl(keys, 'previous', 'prev', 1, { dim: enjoyMode, off: cOff });
             c += ctl(keys, 'pause', state.pauseLabel || 'pause', 2, { dim: enjoyMode, off: cOff });
-            c += ctl(keys, 'next', 'next', 3, listOpen ? listKey : { dim: enjoyMode, off: cOff });
+            c += ctl(keys, 'next', 'next', 3, listOpen && !listMid ? listKey : { dim: enjoyMode, off: cOff });
             c += ctl(keys, 'faster', faster || NO_STEP, 4, { dim: !faster || listOpen, off: cOff });
             c += ctl(keys, 'list_down', 'down', 5, listKey);
             c += ctl(keys, '', '', 0, { off: true });

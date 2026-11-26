@@ -54,6 +54,9 @@ Bool Function ConsumeOpenSceneCreator() global native
 ; Scene_Manager.LastStage_OnDecision as that option's line index.
 Function LastStage_Show(int index, int advance_key, String next_name, String[] lines) global native
 Function LastStage_Hide() global native
+; The list is the mid-scene options list (Scene.Options_Request): only the options key selects, the stage cells keep
+; their labels. false also ends a pending options press. LastStage_Hide clears it.
+Function LastStage_SetMid(bool mid) global native
 int Function LastStage_Index() global native
 Actor Function LastStage_DrivenActor() global native
 Function LastStage_Request(int sid, Actor caller, String castNames, bool playerInScene, String optionsJson) global native

@@ -1910,14 +1910,22 @@ SkyrimNet's `PublicAPI.h` now lives in `c:\Skyrim\dev\mods\SkyrimNet devkit\CppA
 
 ## Take-control key: auto play and driving an NPC (2026-10-08)
 
-- **What:** `sexlab.hud.key_take_control` (Num \*). In the player's scene it toggles auto play (`ActorState::autoPlay`); outside one it takes or releases control of the crosshair NPC (`playerDriven`, Hud `g_anchor`). `AiDriven(st)` replaced the engine's player checks. See [docs/developers/orgasm-engine.md](docs/developers/orgasm-engine.md#take-control-and-auto-play).
+- **What:** `sexlab.hud.key_auto_play` (Num /; was `sexlab.hud.key_take_control`, Num \*, until 2026-11-25). In the player's scene it toggles auto play (`ActorState::autoPlay`); outside one it takes or releases control of the crosshair NPC (`playerDriven`, Hud `g_anchor`). `AiDriven(st)` replaced the engine's player checks. See [docs/developers/orgasm-engine.md](docs/developers/orgasm-engine.md#take-control-and-auto-play).
 - **Two bindings for one key:** HUD keys only fire while the HUD is up, and a crosshair NPC scene has no HUD until control is taken. The key is also a global `KeyHandler::Register` callback. `KeyHandler::ProcessEvent` skips `_callbacks` for a key the HUD consumed, so it never fires twice.
 - **Papyrus dispatch arity:** C++ always passes all three `Hud_OnKey(control, focus, anchor)` arguments (`None` actors when unused) rather than relying on Papyrus default parameters through `DispatchMethodCall`.
 - **No TransformNarration in SkyrimNet:** the player's auto-play "speak" HUD key used `SkyrimNetApi.TransformDialogue("<player> replies")`; that call was removed, so the key is now a no-op in Papyrus (`Hud_OnKey`). `TriggerPlayerDialogue()` is the alternative if a spoken line is wanted again.
 - **Decision keys must be safe ids:** spell names have spaces, so Force methods go out as `spell_<n>` and map back to the name. Aid / Force / deny options are `aid_<n>`, `force_<n>`, `deny_p<slot>`.
 - **Player is the doer while controlling:** HUD arouse / calm / deny / ask / order / punish / aid act as the player and charge the player (stamina / magicka), never the driven NPC; the NPC is only the scene context. The untracked player reaches that scene through `PunisherScene`'s `playerDriven` fallback, and gets skill 0 / base cost in `ArouseLocked` / `CalmLocked`.
-- **Sticky auto play:** `g_autoPlaySticky` (co-save v8) re-enables the player's `autoPlay` in later scenes until Num * turns it off. Per-scene `autoPlay` / `playerDriven` are not saved; `playerDriven` ends with the scene. `Hud::Reset` clears the anchor.
-- Untested in game: the whole feature, `GetKeyNameTextA` giving "Num *" for DX 0x37, whether conditional `[ question ]` blocks (`{% if %}`) render in the decision template, and how often Jev answers `speak` yes or presses a key.
+- **Sticky auto play:** `g_autoPlaySticky` (co-save v8) re-enables the player's `autoPlay` in later scenes until Num / turns it off. Per-scene `autoPlay` / `playerDriven` are not saved; `playerDriven` ends with the scene. `Hud::Reset` clears the anchor.
+- Untested in game: the whole feature, `GetKeyNameTextA` giving "Num *" for DX 0x37 (now the options key), whether conditional `[ question ]` blocks (`{% if %}`) render in the decision template, and how often Jev answers `speak` yes or presses a key.
+
+## Options key: the choice list mid-scene (2026-11-25, untested in game)
+
+- **What:** Num \* (`sexlab.hud.key_options`) asks the scene's NPC for a line of the last-stage list while the animation keeps playing (`Scene.Options_Request`). The list comes up on the pick, and Num \* (cell *next*) starts it. Auto play / take control moved to Num / under a **new** config path (`key_auto_play`), not a `legacyPath`: carrying a saved 106 forward would put both keys on Num \*.
+- **No hold, no deadline:** `list_mid` skips `LastStage_Hold`, and `LastStage_SwitchFailed` doesn't re-hold it. `LastStage_Consider` must exempt it before its "not final → close" branch, or the next StageStart closes the list. On the final stage it becomes the last-stage list (`LastStage_MidToLast`). `LastStage_Begin` checks `list_options` first, because `Ending_EndState` calls Begin directly and would otherwise rebuild the list and ask again.
+- **Fallback is -1, not 0:** `RequestLastStage` returns -1 on failure so the options list can highlight its first non-stop line. `LastStage_OnDecision` maps -1 to 0 for the normal list.
+- **mid_scene is a number:** JContainers has no bool, so Papyrus sends `"mid_scene": 1`. `nlohmann::json::value<bool>` throws on a number, which would drop the whole options JSON, so C++ accepts bool / number / "true".
+- **Only Num \* selects mid-scene:** `BindListKeys` leaves Enter, `next` (Num 6) and Advance out while `g_listMid`, so the stage keys still work. The slower / faster keys still move the list, so speed is locked while it's up.
 
 ## Scene Creator listed actors already in a scene (2026-10-08)
 
