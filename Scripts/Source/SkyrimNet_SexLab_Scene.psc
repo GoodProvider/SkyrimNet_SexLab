@@ -4371,6 +4371,18 @@ Function Options_Request()
     Trace("Options_Request", "asking "+GetDisplayName(caller)+" lines:"+list_count+" ai:"+LastStage_AiCount()+" stage:"+thread.Stage)
 EndFunction
 
+; Options key pressed again (Hud OnOptions, 2026-11-26): hide the mid-scene list, or drop the ask while the NPC is
+; still deciding (a late answer is ignored: list_phase is 0). The stage stays. A last-stage list is not touched.
+Function Options_Close()
+    if list_mid && list_phase != 0
+        Trace("Options_Close", "options list closed, phase:"+list_phase+" stage:"+thread.Stage)
+        LastStage_Close()
+    else
+        Trace("Options_Close", "nothing to close: mid:"+list_mid+" phase:"+list_phase)
+        SkyrimNet_SexLab_WebUI.LastStage_SetMid(list_mid)
+    endif
+EndFunction
+
 ; The options list reached the final stage: it becomes the last-stage list on the same line, without a new decision.
 ; Hold the stage as LastStage_Begin does; the deadline rules apply from here (none while the player sees the list).
 Function LastStage_MidToLast()

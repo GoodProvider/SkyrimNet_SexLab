@@ -880,6 +880,16 @@ Function Options_Request(int scene_sid, int unused)
     endif
 EndFunction
 
+; C++ options key pressed again (Hud OnOptions): hide the mid-scene list. unused: 0.
+Function Options_Close(int scene_sid, int unused)
+    SkyrimNet_SexLab_Scene sl_scene = GetSceneBySid(scene_sid)
+    if sl_scene
+        sl_scene.Options_Close()
+    else
+        SkyrimNet_SexLab_WebUI.LastStage_SetMid(false)
+    endif
+EndFunction
+
 Function LastStage_OnMove(int scene_sid, int choice)
     SkyrimNet_SexLab_Scene sl_scene = GetSceneBySid(scene_sid)
     if sl_scene

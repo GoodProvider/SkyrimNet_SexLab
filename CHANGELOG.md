@@ -2,7 +2,8 @@
 
 ## Unreleased — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
 
-### Options key (Num \*), auto play on Num /
+### Options toggle (Num /), start (Num \*), auto play on Num =
+- **Remap (2026-11-26):** auto play / take control `key_auto_play` default VK 146 (**Num =**, DX 0x8D; most PC keyboards lack it, so rebind); options `key_options` default VK 111 (**Num /**), now a toggle: no list → `Options_Request`; mid-scene list up or the NPC still deciding → `Scene.Options_Close` (hide, stage kept; a late answer is ignored); a last-stage list can't be hidden (cell dimmed). New **start key** `sexlab.hud.key_start` (VK 106, **Num \***): a list key only (`BindListKeys`), selects on any list; its HUD cell sits over *up* and shows only while a list is up. The options cell reads *options* / *…* / *hide*. The bullets below give the 2026-11-25 keys.
 - Auto play / take control moved from Num \* to **Num /**: new dashboard setting `sexlab.hud.key_auto_play` (VK 111, Num /) replaces `sexlab.hud.key_take_control` (a saved custom key must be set again). The HUD cell moved to the top row over Num 8.
 - New **options key** `sexlab.hud.key_options` (VK 106, Num \*, cell over Num 9). Mid-scene, `Scene.Options_Request` asks the NPC (`last_stage.prompt` with `mid_scene`) for a line of the choice list while the animation keeps playing: no stage hold, no deadline. The list comes up on the pick, and the cell reads *next*. Num \* starts the line, Num -/+ move, Num 4 closes it, and Num 6 / Enter / Space keep their jobs (`Hud` `g_listMid`, native `LastStage_SetMid`). On the final stage it becomes the last-stage list on the same line (`LastStage_MidToLast`), with no new decision. Num \* also selects on the last-stage list.
 - `StrategyDecision::RequestLastStage` returns -1 (was 0, stop) on every failure. The options list then highlights its first non-stop line; the last-stage list still maps it to stop.

@@ -392,7 +392,18 @@ schema:
     - name: "Auto play / control key"
       path: "sexlab.hud.key_auto_play"
       type: "hotkey"
-      description: "In your own scene: switches auto play on or off (the AI plays you: strategy, keys and lines). Aimed at an NPC in another scene: you drive that NPC with the HUD keys; press again to let go. Default Num / (was Num *, the old take control key: set it again here if you had changed it)."
+      description: "In your own scene: switches auto play on or off (the AI plays you: strategy, keys and lines). Aimed at an NPC in another scene: you drive that NPC with the HUD keys; press again to let go. Default Num = (most PC keyboards have no Num =: set another key here). It was Num *, the old take control key: set it again here if you had changed it."
+      min: 1
+      max: 255
+      required: false
+      defaultValue: 146
+      category: "Scene HUD"
+      supportsOverride: false
+
+    - name: "Options key"
+      path: "sexlab.hud.key_options"
+      type: "hotkey"
+      description: "Shows or hides the scene's choice list (end, cuddle, vaginal, oral, ...) mid-scene. First press: the NPC picks a line while the animation keeps playing, and the list appears on it. Press again to hide it (the stage stays). The start key starts the highlighted line; the slower / faster keys move up and down. Default Num /."
       min: 1
       max: 255
       required: false
@@ -400,10 +411,10 @@ schema:
       category: "Scene HUD"
       supportsOverride: false
 
-    - name: "Options key"
-      path: "sexlab.hud.key_options"
+    - name: "Start key"
+      path: "sexlab.hud.key_start"
       type: "hotkey"
-      description: "Mid-scene: the NPC picks a line from the scene's choice list (end, cuddle, vaginal, oral, ...) while the animation keeps playing; the list appears and the cell reads next. Press again to start the highlighted line (the slower / faster keys move up and down, Num 4 closes the list). Also selects on the last-stage list. Default Num *."
+      description: "Starts the highlighted line of the choice list: the mid-scene options list or the last-stage list. Does nothing (and is hidden on the HUD) while no list is shown. Default Num *."
       min: 1
       max: 255
       required: false

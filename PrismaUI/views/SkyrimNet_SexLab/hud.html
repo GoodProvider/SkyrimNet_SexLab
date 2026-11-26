@@ -290,9 +290,9 @@
             ['', 'PosUp', 'PosDn'],
             ['', 'prev', 'deny', 'allow'],
             ['auto', 'control', 'release', 'calm', 'pause', 'play', 'enjoy', 'timer', 'end'],
-            ['options', '…', 'arouse', 'next', 'free ' + CAM, 'lock ' + CAM, 'ask'],
+            ['options', '…', 'hide', 'arouse', 'next', 'free ' + CAM, 'lock ' + CAM, 'ask'],
             SPEED_NAMES.concat([NO_STEP, 'aid']),
-            ['up', 'down'],
+            ['start', 'up', 'down'],
         ];
 
         // Label text; a trailing camera emoji is drawn smaller.
@@ -476,7 +476,8 @@
             document.getElementById('enjoyment').classList.toggle('visible', enjoyOn);
 
             // Controls part, PgUp/PgDn column + numpad grid. Each label names what a press does.
-            //   <as npc>         auto   options                        (Num /: auto play / take control; Num *: options|next)
+            //   <as npc>         auto   options         start          (Num =: auto play / take control; Num /: options
+            //                                                          toggle (options|…|hide); Num *: start, list up only)
             //   PosUp   (Num 7)  calm   arouse   <slower step>  up     (up / down: list open, on the slower / faster keys)
             //   PosDn   prev     pause  next     <faster step>  down
             //           deny     end    free 📷
@@ -491,9 +492,10 @@
             const fa = actors[state.focus];
             const slower = state.slower || '', faster = state.faster || '';
             let c = '';
-            // Top row: "as <npc>" while driving an NPC; take control over Num 8 (Num /). auto = hand to AI; control =
-            // take back from auto play; release = stop driving an NPC. Options over Num 9 (Num *): options = ask the
-            // NPC for a line of the choice list; ... = deciding; next = start the highlighted line (a list is up).
+            // Top row: "as <npc>" while driving an NPC; take control over Num 8 (Num =). auto = hand to AI; control =
+            // take back from auto play; release = stop driving an NPC. Options over Num 9 (Num /): options = ask the
+            // NPC for a line of the choice list; ... = deciding; hide = close the mid-scene list (dimmed on a
+            // last-stage list). Start over up (Num *): starts the highlighted line, shown only while a list is up.
             if (state.acting && !cOff) {
                 c += '<span class="acting">as ' + esc(state.acting) + '</span>';
             } else {
@@ -502,10 +504,9 @@
             const tcLabel = state.takeControlLabel || 'auto';
             c += ctl(keys, 'take_control', tcLabel, 2, { off: cOff });
             const optLabel = state.optionsLabel || 'options';
-            c += ctl(keys, 'options', optLabel, 3, listOpen ? { cls: 'list-key' } :
-                { dim: !!state.optionsPending, off: cOff });
+            c += ctl(keys, 'options', optLabel, 3, { dim: !!state.optionsPending || !!state.optionsDim, off: cOff });
             c += ctl(keys, '', '', 4, { off: true });
-            c += ctl(keys, '', '', 5, { off: true });
+            c += ctl(keys, 'start', 'start', 5, listOpen && state.startOn !== false ? { cls: 'list-key' } : { off: true });
             c += ctl(keys, 'pos_up', 'PosUp', 0, { off: cOff });
             c += ctl(keys, 'skyrimnet', '', 1, { dim: true, off: cOff });
             c += ctl(keys, 'calm', 'calm', 2, { blocked: blocked.calm, off: mgcOff });

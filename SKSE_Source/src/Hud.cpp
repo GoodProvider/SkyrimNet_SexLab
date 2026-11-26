@@ -42,12 +42,14 @@ namespace Hud
         // Dashboard hotkeys (VK), defaults on the numpad laid out like the HUD grid, plus PgUp / PgDn
         // (pos_up / pos_down) in a column left of it.
         // Num 3 is SexLab's free camera (display only), Num 7 is SkyrimNet's. Focus keys 1-4 are fixed.
-        // take_control (Num /: auto play / control an NPC) also works outside the HUD (crosshair NPC scene). It moved
-        // from Num * (sexlab.hud.key_take_control) to a new path so a saved Num * does not clash with options.
-        // options (Num *): asks the NPC for a line of the choice list mid-scene; while a list is up it selects.
+        // take_control (Num =: auto play / control an NPC) also works outside the HUD (crosshair NPC scene). It moved
+        // from Num * (sexlab.hud.key_take_control) to a new path so a saved Num * does not clash with start.
+        // options (Num /): toggles the mid-scene choice list (ask the NPC for a line / hide it).
+        // start (Num *): starts the highlighted line; a list key only (BindListKeys), no job without a list.
         constexpr KeyBinding kBindings[] = {
-            { "take_control", "sexlab.hud.key_auto_play", VK_DIVIDE, false },
-            { "options", "sexlab.hud.key_options", VK_MULTIPLY, false },
+            { "take_control", "sexlab.hud.key_auto_play", VK_OEM_NEC_EQUAL, false },
+            { "options", "sexlab.hud.key_options", VK_DIVIDE, false },
+            { "start", "sexlab.hud.key_start", VK_MULTIPLY, false },
             { "pos_up", "sexlab.hud.key_pos_up", VK_PRIOR, false },
             { "pos_down", "sexlab.hud.key_pos_down", VK_NEXT, false },
             { "end", "sexlab.hud.key_end", VK_NUMPAD2, false },
@@ -605,24 +607,30 @@ namespace Hud
             webui_log::info("Hud: took control of {:#x} (scene {})", g_anchor, sid);
         }
 
-        // Options key (HUD up, no list): the acting actor's scene asks its NPC for a line of the choice list while
-        // the animation plays (Scene.Options_Request). While a list is up the list keys run first and this key
-        // selects (BindListKeys).
+        // Options key, a toggle. No list: the acting actor's scene asks its NPC for a line of the choice list while
+        // the animation plays (Scene.Options_Request). The mid-scene list up, or the NPC still deciding: hide it
+        // (Scene.Options_Close). A last-stage list can't be hidden. The start key selects (BindListKeys).
         void OnOptions()
         {
             RE::Actor* acting = Acting();
             std::int32_t sid = 0;
             if (!acting || !OrgasmEngine::SceneIdOf(acting, sid))
                 return;
+            bool hide = false;
             {
                 std::lock_guard lock(g_lock);
-                if (g_listOpen || g_optionsPending)
+                if (g_optionsPending || (g_listOpen && g_listMid)) {
+                    hide = true;
+                    g_optionsPending = false;
+                } else if (g_listOpen) {
                     return;
-                g_optionsPending = true;
+                } else {
+                    g_optionsPending = true;
+                }
                 g_lastPush.clear();
             }
-            webui_log::info("Hud: options requested (scene {})", sid);
-            PapyrusBindings_WebUI::DispatchManagerMethodIntInt("Options_Request", sid, 0);
+            webui_log::info("Hud: options {} (scene {})", hide ? "hidden" : "requested", sid);
+            PapyrusBindings_WebUI::DispatchManagerMethodIntInt(hide ? "Options_Close" : "Options_Request", sid, 0);
         }
 
         // AnimEngine scene keys: the anchor's scene (the HUD's acting actor), else the player's, else the newest one
@@ -732,7 +740,7 @@ namespace Hud
             std::uint32_t down = kNumPlusDx;
             std::uint32_t next = 0;
             std::uint32_t advance = 0;
-            std::uint32_t options = 0;
+            std::uint32_t start = 0;
             bool mid = false;
             {
                 std::lock_guard lock(g_lock);
@@ -746,7 +754,7 @@ namespace Hud
                 g_listDown = down;
                 next = boundOr("next", 0);
                 advance = g_listAdvance;
-                options = boundOr("options", 0);
+                start = boundOr("start", 0);
                 mid = g_listMid;
             }
             constexpr std::uint32_t kEnter = 0x1C;  // main Enter, not the numpad Enter the Aid cell uses
@@ -764,8 +772,8 @@ namespace Hud
             // HUD next and SexLab's Advance select too: on the final stage next does nothing and Advance ends the
             // scene. Stripped with the other list keys, so SexLab does not see them. Up / down win a clash. They are
             // the slower / faster keys: KeyHandler runs list keys first, so those keys do not change the style here.
-            // The mid-scene options list: only the options key selects, so Enter, next and Advance keep their jobs
-            // while the animation plays on.
+            // The mid-scene options list: only the start key selects, so Enter, next and Advance keep their jobs
+            // while the animation plays on. The options key is not a list key: it reaches OnOptions (hide).
             if (!mid) {
                 keys[kEnter] = select;
                 if (next != 0)
@@ -773,8 +781,8 @@ namespace Hud
                 if (advance != 0)
                     keys[advance] = select;
             }
-            if (options != 0)
-                keys[options] = select;
+            if (start != 0)
+                keys[start] = select;
             keys[up] = []() { MoveList(-1); };
             if (down != up)
                 keys[down] = []() { MoveList(1); };
@@ -804,6 +812,9 @@ namespace Hud
                     continue;
                 }
                 const std::string ctl = b.control;
+                if (ctl == "start") {
+                    continue;  // a list key only (BindListKeys)
+                }
                 KeyCallback cb;
                 if (ctl == "take_control") {
                     cb = []() { OnTakeControl(); };
@@ -1260,7 +1271,8 @@ namespace Hud
         } else {
             j["takeControlLabel"] = "auto";
         }
-        // Options cell: next while a list is up (a press selects), ... while the NPC decides, else options.
+        // Options cell (a toggle): ... while the NPC decides, hide while the mid-scene list is up, else options
+        // (dimmed on a last-stage list, which it can't hide). Start cell: shown while a list is up.
         {
             bool pending = false;
             bool mid = false;
@@ -1269,9 +1281,12 @@ namespace Hud
                 pending = g_optionsPending;
                 mid = g_listMid;
             }
-            j["optionsLabel"] = listVisible ? "next" : pending ? "\xE2\x80\xA6" : "options";  // U+2026
-            j["optionsPending"] = pending && !listVisible;
+            const bool showPending = pending && !listVisible;
+            j["optionsLabel"] = showPending ? "\xE2\x80\xA6" : (listVisible && mid) ? "hide" : "options";  // U+2026
+            j["optionsPending"] = showPending;
+            j["optionsDim"] = listVisible && !mid;
             j["listMid"] = listVisible && mid;
+            j["startOn"] = listVisible;
         }
         j["acting"] = controlling ? NameOf(acting) : "";
         const bool scenePaused = OrgasmEngine::IsScenePaused(acting);
