@@ -261,6 +261,12 @@ void RegisterDecorators()
             SNSL_PROF("decorator.sexlab_verbose");
             return IsVerbose() ? "1" : "0";
         });
+    // 0416_sexlab_cum.prompt gate: "1" when sexlab.prompt.cum_on_body is on (default off).
+    reg("sexlab_cum_in_prompt", "1 when cum on body descriptions are added to the prompt, else 0",
+        [](RE::Actor*) -> std::string {
+            SNSL_PROF("decorator.sexlab_cum_in_prompt");
+            return GetBool("sexlab.prompt.cum_on_body", false) ? "1" : "0";
+        });
     reg("sexlab_get_threads", "JSON of every SexLab / DOM scene, with this speaker's distance and line of sight",
         Decorators::GetThreads);
     reg("sexlab_activities", "JSON {activity}: stage description of the actor's SexLab scene",

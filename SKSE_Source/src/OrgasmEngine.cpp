@@ -209,8 +209,8 @@ namespace OrgasmEngine
             bool budgetHeld = false;   // last press was held by the enjoyment budget (logs once per hold); not saved
             float regen = 100.0f;  // stamina regen, percent of the actor's default (staminaFatigue)
             // HUD take-control key. autoPlay (player): the engine plays the player's strategy like an NPC's.
-            // playerDriven (NPC): the player joins this NPC's scene through the HUD (acting as themselves); the
-            // NPC's strategy keeps playing. Not saved.
+            // playerDriven (NPC): the player joins this NPC's scene through the HUD (acting as themselves, named in
+            // the narration, paying arouse / calm); the NPC's strategy keeps playing. Not saved.
             bool autoPlay = false;
             bool playerDriven = false;
             std::vector<PunishRecord> reasons;  // punishment reasons held (last kPunishKept), oldest first
@@ -318,6 +318,12 @@ namespace OrgasmEngine
             bool inLastStage = false;
             double lastStageElapsed = 0.0;
             double lastSummaryAt = -1.0;       // GetMiniGameSummary: plays after this go in the next summary
+            // The player's latest arouse / calm press on this scene while joined to it (Num 0 at an NPC scene: the
+            // player is not an actor here, pays with their own stamina / magicka). Not saved.
+            double playerArouseAt = -1.0;
+            RE::FormID playerArouseOther = 0;
+            double playerCalmAt = -1.0;
+            RE::FormID playerCalmOther = 0;
             RE::FormID stagePrimaryLast = 0;   // for the log
             std::int32_t stageFloor = 0;       // stage's own timer moved past the primary's band: no move back below it
             bool stageSnap = false;            // Num 5 back to enjoyment: go to the primary's band with no back wait
@@ -1945,6 +1951,26 @@ namespace OrgasmEngine
             }
             auto at = g_actors.find(who);
             if (at == g_actors.end()) {
+                // The player joined an NPC scene (playerDriven NPC): not an actor there, the play goes on the scene.
+                if (!IsPlayerFormId(who)) {
+                    return;
+                }
+                for (auto& [id, st] : g_actors) {
+                    if (!st.playerDriven) {
+                        continue;
+                    }
+                    if (const auto it = g_scenes.find(st.sid); it != g_scenes.end()) {
+                        SceneState& sc = it->second;
+                        if (arouse) {
+                            sc.playerArouseAt = now;
+                            sc.playerArouseOther = target;
+                        } else {
+                            sc.playerCalmAt = now;
+                            sc.playerCalmOther = target;
+                        }
+                    }
+                    return;
+                }
                 return;
             }
             ActorState& st = at->second;
@@ -3798,6 +3824,21 @@ namespace OrgasmEngine
                 out += (out.empty() ? "" : " ") + line;
             }
         }
+        // The player joined this scene (not an actor in it): their latest press, in their name.
+        {
+            const bool arouse = sc->playerArouseAt > since && sc->playerArouseOther;
+            const bool calm = sc->playerCalmAt > since && sc->playerCalmOther;
+            if (arouse || calm) {
+                const bool useArouse = arouse && (!calm || sc->playerArouseAt >= sc->playerCalmAt);
+                const std::string a = NameOf(RE::PlayerCharacter::GetSingleton());
+                const std::string b = NameOf(ActorFor(useArouse ? sc->playerArouseOther : sc->playerCalmOther));
+                if (!a.empty() && !b.empty()) {
+                    const std::string line =
+                        useArouse ? a + " focused on " + b + "'s pleasure." : a + " held back " + b + "'s orgasm.";
+                    out += (out.empty() ? "" : " ") + line;
+                }
+            }
+        }
         sc->lastSummaryAt = now;
         return out;
     }
@@ -4540,9 +4581,17 @@ namespace OrgasmEngine
         std::unordered_map<std::int32_t, PendingDomOrder> g_domOrders;  // under g_lock
         std::int32_t g_domOrderToken = 0;
 
-        // Game thread. An order that got no decision: a DOM slave's own obedience roll answers instead. On obey the
-        // key is applied, then done runs with kChanged, or kKept on refusal. false: not a DOM slave, done not called.
-        bool RollDomOrder(RE::FormID byId, RE::FormID targetId, const std::string& key,
+        // DOM obedience roll strength for a request that got no decision. It scales DOM's refusal chance
+        // (DOM_Generator.GetReactionChance = facet x (1 - training) x strength), so lower is more obedient:
+        // an ask is obeyed least often, a punishment most.
+        constexpr float kDomAskStrength = 1.0f;
+        constexpr float kDomOrderStrength = 0.75f;
+        constexpr float kDomPunishStrength = 0.5f;
+
+        // Game thread. An ask / order / punishment that got no decision: a DOM slave's own obedience roll answers
+        // instead, at strength (kDom*Strength). On obey the key is applied ("" applies nothing), then done runs with
+        // kChanged, or kKept on refusal. false: not a DOM slave, done not called.
+        bool RollDomOrder(RE::FormID byId, RE::FormID targetId, const std::string& key, float strength,
             std::function<void(DecisionResult)> done)
         {
             std::int32_t token = 0;
@@ -4555,9 +4604,50 @@ namespace OrgasmEngine
                 token = ++g_domOrderToken;
                 g_domOrders[token] = PendingDomOrder{ targetId, key, std::move(done) };
             }
-            webui_log::info("OrgasmEngine: no decision for the order to {:#x}: DOM obedience roll", targetId);
-            DispatchShell("Effect_DomOrderRoll", RE::MakeFunctionArguments(ActorFor(byId), ActorFor(targetId), std::move(token)));
+            webui_log::info("OrgasmEngine: no decision for the request to {:#x} ('{}'): DOM obedience roll, strength {:.2f}",
+                targetId, key, strength);
+            DispatchShell("Effect_DomOrderRoll",
+                RE::MakeFunctionArguments(ActorFor(byId), ActorFor(targetId), std::move(token), std::move(strength)));
             return true;
+        }
+
+        // A DOM slave in a scene (the obedience roll answers a request with no decision).
+        bool IsDomInScene(RE::FormID targetId)
+        {
+            std::lock_guard lock(g_lock);
+            const auto at = g_actors.find(targetId);
+            return at != g_actors.end() && at->second.dom && SceneOf(at->second);
+        }
+
+        // Game thread. A keyed ask / order with no decision (SkyrimNet off, no decisions provider, strategy decisions
+        // off, a failed request): an engine-played, non-DOM target obeys. kChanged when applied (or already on it),
+        // kKept when the strategy could not be set, kDropped when the target is not eligible.
+        DecisionResult ObeyNoDecision(RE::FormID targetId, const std::string& key)
+        {
+            Effects fx;
+            DecisionResult result = DecisionResult::kDropped;
+            {
+                std::lock_guard lock(g_lock);
+                const auto at = g_actors.find(targetId);
+                const SceneState* sc = at != g_actors.end() ? SceneOf(at->second) : nullptr;
+                if (!sc || key.empty() || at->second.dom || !AiDriven(at->second) || !g_settings.miniGame) {
+                    return result;
+                }
+                ActorState& st = at->second;
+                Strategy s = Strategy::kCount;
+                RE::FormID t = 0;
+                if (CurrentRequestKey(*sc, st) == key) {
+                    result = DecisionResult::kChanged;
+                } else if (ParseRequest(*sc, st, key, s, t) && SetStrategyLocked(*sc, st, s, t, false, fx)) {
+                    result = DecisionResult::kChanged;
+                } else {
+                    result = DecisionResult::kKept;
+                }
+            }
+            PostEffects(std::move(fx));
+            webui_log::info("OrgasmEngine: no decision, obeys: {:#x} -> '{}' ({})", targetId, key,
+                result == DecisionResult::kChanged ? "applied" : "not applied");
+            return result;
         }
 
         struct PunishPlan
@@ -4685,9 +4775,37 @@ namespace OrgasmEngine
             return out + (plan.reason.empty() ? "" : ", because " + plan.reason) + plan.orderClause + ".";
         }
 
-        // Game thread. A punishment whose decision was not made (AI off, no provider, failure): an engine-played target
-        // still reacts. The ordered option if it parses, else Focused on the punisher (pleasing them).
-        bool NoDecisionFallback(RE::FormID punisherId, RE::FormID targetId, const PunishPlan& plan)
+        // The option a punished target gives in to when no decision is made: the punished-for request, else the order
+        // given with the punishment; "" for neither (the fallback then pleases the punisher).
+        std::string NoDecisionKey(const PunishPlan& plan)
+        {
+            return !plan.requestKey.empty() ? plan.requestKey : plan.orderKey;
+        }
+
+        // "focused_p<slot>" for target focusing on the punisher (DOM's roll applies it on obey); "" when the punisher
+        // is not in target's scene.
+        std::string FocusedOnKey(RE::FormID targetId, RE::FormID punisherId)
+        {
+            std::lock_guard lock(g_lock);
+            const auto at = g_actors.find(targetId);
+            const SceneState* sc = at != g_actors.end() ? SceneOf(at->second) : nullptr;
+            if (!sc) {
+                return "";
+            }
+            for (std::size_t i = 0; i < sc->actors.size(); ++i) {
+                if (sc->actors[i] == punisherId) {
+                    return std::string(kStrategyKeys[static_cast<std::size_t>(Strategy::kFocused)]) + "_p" +
+                           std::to_string(i + 1);
+                }
+            }
+            return "";
+        }
+
+        // Game thread. A punishment whose decision was not made (SkyrimNet off, no provider, strategy decisions off,
+        // failure): an engine-played, non-DOM target obeys. The punished-for request if it parses, else the ordered
+        // option, else Focused on the punisher (pleasing them). kChanged when applied, kKept when the strategy could
+        // not be set, kDropped when not eligible.
+        DecisionResult NoDecisionFallback(RE::FormID punisherId, RE::FormID targetId, const PunishPlan& plan)
         {
             Effects fx;
             std::string chosen;
@@ -4697,32 +4815,34 @@ namespace OrgasmEngine
                 const auto at = g_actors.find(targetId);
                 const SceneState* sc = at != g_actors.end() ? SceneOf(at->second) : nullptr;
                 if (!sc || at->second.dom || !AiDriven(at->second) || !g_settings.miniGame) {
-                    return false;
+                    return DecisionResult::kDropped;
                 }
                 ActorState& st = at->second;
                 Strategy s = Strategy::kFocused;
                 RE::FormID t = punisherId;
-                if (!plan.orderKey.empty()) {
-                    Strategy os = Strategy::kCount;
-                    RE::FormID ot = 0;
-                    if (ParseRequest(*sc, st, plan.orderKey, os, ot)) {
-                        s = os;
-                        t = ot;
+                for (const auto* key : { &plan.requestKey, &plan.orderKey }) {
+                    Strategy ks = Strategy::kCount;
+                    RE::FormID kt = 0;
+                    if (!key->empty() && ParseRequest(*sc, st, *key, ks, kt)) {
+                        s = ks;
+                        t = kt;
+                        break;
                     }
                 }
                 if (std::find(sc->actors.begin(), sc->actors.end(), punisherId) == sc->actors.end() &&
                     s == Strategy::kFocused && t == punisherId) {
-                    return false;
+                    return DecisionResult::kDropped;
                 }
                 chosen = InfoOf(s).key;
-                applied = SetStrategyLocked(*sc, st, s, t, false, fx);
+                applied = (st.strategy == s && (!NeedsTarget(s) || st.strategyTarget == t)) ||
+                          SetStrategyLocked(*sc, st, s, t, false, fx);
                 if (!applied) {
                     chosen += " (not applied)";
                 }
             }
             PostEffects(std::move(fx));
             webui_log::info("OrgasmEngine: punished, no decision: {:#x} -> {} on {:#x}", targetId, chosen, punisherId);
-            return applied;
+            return applied ? DecisionResult::kChanged : DecisionResult::kKept;
         }
 
         // Caller holds g_lock. The strategy a target gives in to: the punished request, else the newest refused order
@@ -4912,11 +5032,8 @@ namespace OrgasmEngine
                 return;
             }
             const auto ask = [plan, punisherId, targetId](const std::string& line) {
+                // result: the decision's, or the no-decision obedience (fallback / DOM roll).
                 const auto finish = [plan, punisherId, targetId](DecisionResult result) {
-                    // No decision: the fallback picks the strategy.
-                    if (result == DecisionResult::kDropped || result == DecisionResult::kUnknown) {
-                        NoDecisionFallback(punisherId, targetId, plan);
-                    }
                     if (!plan.requestKey.empty()) {
                         FinishRequest(plan.requestBy, targetId, plan.requestOrder, plan.requestKey, plan.requestText,
                             plan.direct, result);
@@ -4928,9 +5045,19 @@ namespace OrgasmEngine
                 };
                 auto answered = [plan, punisherId, targetId, finish](DecisionResult result) {
                     NotePunishAnswer(targetId, plan, result);  // the LLM's answer only, not DOM's roll
-                    if (result == DecisionResult::kDropped && !plan.orderKey.empty() &&
-                        RollDomOrder(punisherId, targetId, plan.orderKey, finish)) {
-                        return;
+                    if (result == DecisionResult::kDropped || result == DecisionResult::kUnknown) {
+                        // No decision. The punishment is already applied; a DOM slave now rolls obedience (most likely
+                        // after a punishment), anyone else the engine plays obeys.
+                        if (IsDomInScene(targetId)) {
+                            std::string key = NoDecisionKey(plan);
+                            if (key.empty()) {
+                                key = FocusedOnKey(targetId, punisherId);
+                            }
+                            if (RollDomOrder(punisherId, targetId, key, kDomPunishStrength, finish)) {
+                                return;
+                            }
+                        }
+                        result = NoDecisionFallback(punisherId, targetId, plan);
                     }
                     finish(result);
                 };
@@ -5144,8 +5271,15 @@ namespace OrgasmEngine
                     const auto finish = [=](DecisionResult r) {
                         FinishRequest(byId, target, order, requestKey, text, direct, r);
                     };
-                    if (order && result == DecisionResult::kDropped && RollDomOrder(byId, target, requestKey, finish)) {
-                        return;
+                    // No decision (SkyrimNet off, no decisions provider, strategy decisions off, a failed request): a
+                    // DOM slave rolls obedience (an order more likely obeyed than an ask); anyone else the engine
+                    // plays obeys. A free-text request has nothing to apply and stays unanswered.
+                    if ((result == DecisionResult::kDropped || result == DecisionResult::kUnknown) && !requestKey.empty()) {
+                        if (IsDomInScene(target) &&
+                            RollDomOrder(byId, target, requestKey, order ? kDomOrderStrength : kDomAskStrength, finish)) {
+                            return;
+                        }
+                        result = ObeyNoDecision(target, requestKey);
                     }
                     finish(result);
                 });

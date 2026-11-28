@@ -33,19 +33,19 @@ While this overlay is open, other mods’ hotkeys (including SexLab stage/adjust
 
 ## Scene keys (numpad + PgUp / PgDn)
 
-These keys work while you are in a scene, or while you control an NPC in another scene with **Num =** (below). They work with NumLock on or off.
+These keys work while you are in a scene, or while you control an NPC in another scene with **Num 0** (below). They work with NumLock on or off.
 
 ```
----------------------------------------------------------------------
-|            |               | = auto  | / options     | * start  |
-| PgUp PosUp | 7 (SkyrimNet) | 8 calm  | 9 arouse      | - slower |
-| PgDn PosDn | 4 previous    | 5 pause | 6 next        | + faster |
-|            | 1 deny        | 2 end   | 3 free camera |          |
-|            |               |         | . punish      | Enter aid|
----------------------------------------------------------------------
+-------------------------------------------------------------------------
+|            |               | / options | * start       | - slower  |
+| PgUp PosUp | 7 (SkyrimNet) | 8 calm    | 9 arouse      | + faster  |
+| PgDn PosDn | 4 previous    | 5 pause   | 6 next        |           |
+|            | 1 deny        | 2 end     | 3 free camera |           |
+|            | 0 auto                    | . punish      | Enter aid |
+-------------------------------------------------------------------------
 ```
 
-Num 3 is SexLab's own **Toggle Free Camera** key, set in the SexLab MCM; this mod doesn't bind it, but the HUD shows it. Num 7 is left for SkyrimNet. Num 0 is free.
+Num 3 is SexLab's own **Toggle Free Camera** key, set in the SexLab MCM; this mod doesn't bind it, but the HUD shows it. Num 7 is left for SkyrimNet. The layout follows a Windows numpad, which has no Num = key.
 
 The dashboard can't tell Num Enter from the main Enter key: a hotkey set to Enter always means **Num Enter**.
 
@@ -62,29 +62,31 @@ While you are in a SexLab scene, a small HUD appears in the upper left, where th
 - **Controls:** a fixed grid laid out like the numpad. Each label names what pressing its key will do.
 
   ```
-                     Num =    Num /             Num *
-                     auto     options           start
-   PgUp     Num 7    Num 8    Num 9    Num -     Num -
-   PosUp             calm     arouse   gentle    up
-   PgDn     Num 4    Num 5    Num 6    Num +     Num +
-   PosDn    prev     play     next     forceful  down
+                     Num /    Num *    Num -     Num -
+                     options  start    gentle    up
+   PgUp     Num 7    Num 8    Num 9    Num +     Num +
+   PosUp             calm     arouse   forceful  down
+   PgDn     Num 4    Num 5    Num 6
+   PosDn    prev     play     next
             Num 1    Num 2    Num 3
             deny     end      free 📷
-                              Num .    Num Enter
-                              ask      aid
+            Num 0             Num .    Num Enter
+            auto              ask      aid
   ```
 
-  Num 7 is dimmed with no label (it belongs to SkyrimNet). The right column (*start*, *up*, *down*) shows only while a choice list is up.
+  The HUD draws Num Enter on the bottom row beside *ask*, because ask and aid mirror each other. On a real numpad, Enter spans the 3 and . rows.
 
-  - **Num =** (*auto* / *control*) hands your scene to the AI or takes it back. See [Take control and auto play](#take-control-and-auto-play).
-  - **Num /** (*options* / *hide*) shows or hides the choice list. The first press asks the NPC what to do next, while the animation keeps playing. The cell reads *…* while they decide. Then the choice list (the same lines as the last stage, below) comes up on their pick, the cell reads *hide*, and a **Num \*** *start* cell appears over *up*. Num - / Num + move up and down, and **Num \*** starts the highlighted line (End scene ends the scene). Num 6 still steps the stage, and Enter / Space keep their normal jobs. **Num /** again (or **Num 4**) hides the list and stays on the current stage; pressed while the NPC is still deciding, it cancels the ask. The stages keep moving while the list is up. If the final stage comes first, the list stays as the last-stage list on the same line: the stage is held and the NPC isn't asked again. If the AI can't answer (AI off, an error, or no NPC to ask), the line after End scene is highlighted. Pressed on the final stage, it opens the normal last-stage list, which **Num /** can't hide (the cell is dimmed).
+  Num 7 is dimmed with no label (it belongs to SkyrimNet). *start* and the right column (*up*, *down*) show only while a choice list is up.
+
+  - **Num 0** (*auto* / *control*) hands your scene to the AI or takes it back. See [Join and auto play](#join-and-auto-play).
+  - **Num /** (*options* / *hide*) shows or hides the choice list. The first press asks the NPC what to do next, while the animation keeps playing. The cell reads *…* while they decide. Then the choice list (the same lines as the last stage, below) comes up on their pick, the cell reads *hide*, and a **Num \*** *start* cell appears beside *options*. Num - / Num + move up and down, and **Num \*** starts the highlighted line (End scene ends the scene). Num 6 still steps the stage, and Enter / Space keep their normal jobs. **Num /** again (or **Num 4**) hides the list and stays on the current stage; pressed while the NPC is still deciding, it cancels the ask. The stages keep moving while the list is up. If the final stage comes first, the list stays as the last-stage list on the same line: the stage is held and the NPC isn't asked again. If the AI can't answer (AI off, an error, or no NPC to ask), the line after End scene is highlighted. Pressed on the final stage, it opens the normal last-stage list, which **Num /** can't hide (the cell is dimmed).
   - **Num \*** (*start*) starts the highlighted line of any list. It is only shown, and only does something, while a list is up.
   - **Num 2** ends the scene.
   - **Num .** (*ask*) opens the **Ask / Order / Punish** panel. It works in every scene, whatever your role. The cell reads *ask*.
     - **Ask / order:** "*subject* *asks* / *orders* *object* to *request*." The **request** lists what the object can be asked to do right now, in the words of the strategy ("be passive and let things happen", "arouse Bob"), or **custom** (type your own words). It works in the mini-game, on NPCs the AI plays. It is narrated ("Bob orders Nina to be passive and let things happen."), the AI decides what Nina does, and she answers on her own line: "Nina agrees to Bob's request to …" or "Nina refuses Bob's request to …". A refusal is remembered as something she can be punished for.
     - **Punish:** "*subject* *punishes* *object* by *method* *object*'s *body part*, because *reason*." The **reason** lists what the object can be punished for (a request she refused, a reason another mod gave, and, for an NPC the AI plays in the mini-game, what she is doing right now: "Nina appears to be focused on her own enjoyment"), then **no reason** (the "because …" is left off) and **custom** (opens a box to type your own; Enter or OK puts it in the reason, and **Punish** still starts it).
     - **Hits** (punish, Injury Engine only): how many hits land, from 1 up to Injury Engine's **Maximum lashes per action** (shown beside the box). More than one reads "… by slapping Nina's ass 3 times".
-    - **Order** (punish, when the reason is what the NPC is doing right now: "Nina appears to …"): a second line, "and orders them to *strategy*", tells them what to do instead. The AI still decides whether they obey or defy, but a choice to obey always takes effect. With SkyrimNet's decisions off, a Diary of Mine slave's own obedience decides instead. Refusing becomes a new reason to punish them, and above 80% torture they obey without being asked. To punish without an order, pick another reason.
+    - **Order** (punish, when the reason is what the NPC is doing right now: "Nina appears to …"): a second line, "and orders them to *strategy*", tells them what to do instead. The AI still decides whether they obey or defy, but a choice to obey always takes effect. With SkyrimNet (or its decisions) off, the NPC simply obeys an ask, order or punishment, and a Diary of Mine slave's own obedience roll decides instead: an ask is obeyed least often, an order more often, and a punishment most often. Refusing becomes a new reason to punish them, and above 80% torture they obey without being asked. To punish without an order, pick another reason.
     - **Subject:** anyone in the scene (default: you, or the NPC you control). **Object:** anyone else in the scene, you included.
     - **Method** (punish): slap, pinch, punch, pull, one of the subject's **weak attack spells** (Novice or Apprentice spells that damage health, such as Flames or Sparks; with Injury Engine instead its **torture spells**, Flames / Frostbite / Sparks (torture): the ones you know for you, all three for an NPC only when Injury Engine's "NPC must already carry a whip" is off), or **custom** (type what it is, such as *biting*). **Body part:** body, face, nipples, ass and so on, or **custom**. Damaged parts are listed first, most damaged on top (a first time counts as damaged), in red; parts with the same damage, and the undamaged ones after them, go from head to legs. Hover one to see its torture bar beside it. With **TT Lover's Ledger**, a first vaginal or anal scene also marks pussy or ass as damaged ("first time"), even with no torture points.
 
@@ -148,11 +150,11 @@ While you are in a SexLab scene, a small HUD appears in the upper left, where th
   - Potions can also be **drunk** (stamina potions: drink, lips, ass, pussy or penis). An NPC offered one to drink or on the lips can accept or refuse (a refusal can be a punish reason); when an NPC offers you one, you answer Yes / No. On a part that matches the act being played, the potion is shared by both partners. The panel remembers your last picks.
   - NPCs can do the same: the AI may have an actor heal or restore someone in the scene (**SexLab_Aid**).
 
-## Take control and auto play
+## Join and auto play
 
-**Num =** (dashboard **Scene HUD** / **Auto play / control key**) does one of two things. Most PC keyboards have no Num = key: set another key in the dashboard. It was **Num \*** before 2026-11-25 (now the start key). The key moved to a new dashboard setting, so if you had changed the old take control key, set it again.
+**Num 0** (dashboard **Scene HUD** / **Auto play / join key**) does one of two things. Set it with NumLock on: with NumLock off the keypad sends other keys (Num 0 is saved as 12, Num 5's code, and the HUD then shows Num 5). It was **Num \*** before 2026-11-25 (now the start key). The key moved to a new dashboard setting, so if you had changed the old key, set it again.
 
-- **In your own scene: auto play.** Press it and the cell reads *control*: the AI now plays you like an NPC. Your HUD row shows the strategy it picked. After anyone in the scene speaks, it decides how you behave, whether you press a key (next or previous stage, swap roles, slower, faster, pause, deny or allow someone, end, aid, punish), what you pick in the Aid or Punish panel (auto play gives no reason), and whether you answer (SkyrimNet writes and speaks your line). It rarely presses anything, at most one key and one line every 5 seconds, and ending the scene needs a confident answer. You can still press any key yourself. Press **Num =** again (*auto*) to take back control. Auto play stays on for your later scenes (and across saves) until you press **Num =** again, so a scene you leave alone ends the usual way: the last orgasm at the end of the second-to-last stage, then the final stage until the reply to it has played (30 s at most). It needs the Multi-Orgasm Mini-game with **Strategy decisions** on and a SkyrimNet decisions provider.
-- **Not in a scene: control an NPC.** Aim at someone in a scene and press it. The HUD appears for that scene and reads "as *name*". You join their scene as yourself: arouse and calm cost your own stamina and magicka (your bars show under the actors), Ask / Order / Punish and Aid are your actions ("Bob slaps Nina …"), and the stage, speed, pause, swap, end and deny keys work on their scene. The NPC keeps playing their own strategy. They still press, decide, and answer your asks and orders. The focus starts on someone else in the scene (1-4 to change it). Press **Num =** again to let go; ending the scene, or starting one of your own, lets go too. SexLab's own thread control (`N`) is not used, so the scene keeps its normal stage timing.
+- **In your own scene: auto play.** Press it and the cell reads *control*: the AI now plays you like an NPC. Your HUD row shows the strategy it picked. After anyone in the scene speaks, it decides how you behave, whether you press a key (next or previous stage, swap roles, slower, faster, pause, deny or allow someone, end, aid, punish), what you pick in the Aid or Punish panel (auto play gives no reason), and whether you answer (SkyrimNet writes and speaks your line). It rarely presses anything, at most one key and one line every 5 seconds, and ending the scene needs a confident answer. You can still press any key yourself. Press **Num 0** again (*auto*) to take back control. Auto play stays on for your later scenes (and across saves) until you press **Num 0** again, so a scene you leave alone ends the usual way: the last orgasm at the end of the second-to-last stage, then the final stage until the reply to it has played (30 s at most). It needs the Multi-Orgasm Mini-game with **Strategy decisions** on and a SkyrimNet decisions provider.
+- **Not in a scene: join an NPC scene.** Aim at someone in a scene and press it. The HUD appears for that scene and reads "with *name*", and Num 0 reads *leave*. You join their scene as yourself, without entering the animation. Narration names you, not the NPC: your arouse / calm presses ("Bob focused on Nina's pleasure"), speed ("Bob has Nina pick up the pace"), end ("Bob stops …") and deny / allow. arouse and calm cost your own stamina and magicka (your bars show under the actors), Ask / Order / Punish and Aid are your actions ("Bob slaps Nina …"), and the stage, speed, pause, swap, end and deny keys work on their scene. The NPC keeps playing their own strategy. They still press, decide, and answer your asks and orders. The focus starts on someone else in the scene (1-4 to change it). Press **Num 0** again to leave; ending the scene, or starting one of your own, leaves it too. SexLab's own thread control (`N`) is not used, so the scene keeps its normal stage timing.
 
 All HUD keys are rebindable in the dashboard. While the HUD is up they don't reach SexLab or the game, so a key you share with a SexLab key only does the HUD action.

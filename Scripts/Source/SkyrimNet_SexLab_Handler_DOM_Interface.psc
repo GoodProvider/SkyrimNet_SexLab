@@ -41,8 +41,9 @@ float Function DomLevel(Actor akActor)
     return 0.0
 EndFunction
 
-; An order with no decision: DOM's obedience roll. True when the slave obeys.
-Bool Function RollOrder(Actor superior, Actor slave)
+; An ask / order / punishment with no decision: DOM's obedience roll. strength scales the refusal chance (lower obeys
+; more often). True when the slave obeys.
+Bool Function RollOrder(Actor superior, Actor slave, float strength = 1.0)
     return true
 EndFunction
 

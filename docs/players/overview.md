@@ -17,6 +17,7 @@ On SkyrimNet 0.25+, check **Plugins > Installed Plugins** for `goodprovider.sexl
 - Public visibility matters; try whisper mode. SkyrimNet can see/hear through walls.
 - Match social-world settings to the tone you want.
 - SkyrimNet dashboard **Public sex accepted** (`sexlab.prompt.public_sex_accepted`) changes prompt treatment of public sex.
+- SkyrimNet dashboard **Add cum on body descriptions to prompt** (`sexlab.prompt.cum_on_body`, default off) adds warm / drying cum on a character's mouth, pussy or ass to their bio after an orgasm. Off: cum is still tracked and can be cleaned, just not described.
 
 ### Reporting a bug
 

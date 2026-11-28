@@ -9,7 +9,9 @@
         C++ pushes hudUpdate({groups, focus, shiftTarget (row arouse / calm hit while Shift is held, -1 otherwise), actors (denied: 🔒), keys (+ free: SexLab free camera, skyrimnet: Num 7; display only),
         blocked, paused, pauseLabel (what the pause key does next: play / pause / enjoy), freeCam, punish {show, enabled} (the ask / order / punish key), aid {show, enabled}, slower / faster (speed level a press steps to, "" at either end), stage, stages, cleaning, preparing, intent (the stage row's label)}) each engine
         tick when it changes.
-        Controls grid: a PgUp / PgDn column (PosUp / PosDn) left of the numpad keys; ask (Num .) sits under Num 3, aid (Num Enter) to its right.
+        Controls grid: a PgUp / PgDn column (PosUp / PosDn) left of the numpad keys, laid out like a Windows numpad: / * - on top,
+        + beside 9, a wide Num 0 (auto play / join an NPC scene) under 1 and 2, ask (Num .) under Num 3, and Enter (aid) beside
+        ask on the same row (ask and aid mirror each other).
         A last column holds up / down (keys.list_up / list_down, the slower / faster keys) beside slower / faster, shown only while lastStage.open, also with every HUD group off. While it is open the slower / faster cells are dimmed (those keys move the list), the next cell stays lit, and a press of it applies the current line.
         The list itself marks the line above the selection with the up key and the line below with the down key ("Num -" / "Num +" shown as "-" / "+").
         Two independent parts: #enjoyment (stage row + actor rows; groups.enjoyment only) and #controls (everything else).
@@ -148,7 +150,7 @@
             100% { background-color: #ff4fa3; }
         }
 
-        /* Controls: 6 x 5 grid laid out like the numpad (* / 7 8 9 - / 4 5 6 + / 1 2 3 / . Enter), then the list's up / down column; each cell is one box, key over label.
+        /* Controls: 6 x 5 grid laid out like a Windows numpad (/ * - / 7 8 9 + / 4 5 6 / 1 2 3 Enter / 0 .), then the list's up / down column; each cell is one box, key over label.
            Equal 1fr columns in a max-content grid: every box is as wide as the widest cell. */
         #controls {
             display: grid;
@@ -186,7 +188,9 @@
         .ctl.blocked, .ctl.dim { opacity: 0.4; }
         td.lock { width: 1.2em; text-align: center; }
         .ctl.blocked .label .text { text-decoration: line-through; }
-        /* Take control of an NPC: "as <name>" across the two left columns of the top row (Num / and Num * follow). */
+        /* Num 0 is a wide key: its cell spans two columns (under Num 1 and Num 2). */
+        .ctl.wide { grid-column: span 2; }
+        /* Joined an NPC scene: "with <name>" across the two left columns of the top row (Num / and Num * follow). */
         .acting {
             grid-column: 1 / span 2;
             justify-self: end;
@@ -288,11 +292,11 @@
         // Every label each grid column can show; each cell carries them as invisible sizers so widths never change.
         const COLUMN_LABELS = [
             ['', 'PosUp', 'PosDn'],
-            ['', 'prev', 'deny', 'allow'],
-            ['auto', 'control', 'release', 'calm', 'pause', 'play', 'enjoy', 'timer', 'end'],
-            ['options', '…', 'hide', 'arouse', 'next', 'free ' + CAM, 'lock ' + CAM, 'ask'],
+            ['', 'prev', 'deny', 'allow', 'auto', 'control', 'leave'],
+            ['options', '…', 'hide', 'calm', 'pause', 'play', 'enjoy', 'timer', 'end'],
+            ['start', 'arouse', 'next', 'free ' + CAM, 'lock ' + CAM, 'ask'],
             SPEED_NAMES.concat([NO_STEP, 'aid']),
-            ['start', 'up', 'down'],
+            ['up', 'down'],
         ];
 
         // Label text; a trailing camera emoji is drawn smaller.
@@ -476,12 +480,12 @@
             document.getElementById('enjoyment').classList.toggle('visible', enjoyOn);
 
             // Controls part, PgUp/PgDn column + numpad grid. Each label names what a press does.
-            //   <as npc>         auto   options         start          (Num =: auto play / take control; Num /: options
-            //                                                          toggle (options|…|hide); Num *: start, list up only)
-            //   PosUp   (Num 7)  calm   arouse   <slower step>  up     (up / down: list open, on the slower / faster keys)
-            //   PosDn   prev     pause  next     <faster step>  down
-            //           deny     end    free 📷
-            //                           ask      aid                 (Num .: ask, always; Num Enter: aid, mini-game)
+            //   <with npc ....>  options  start    <slower step>  up     (Windows numpad: Num / options toggle
+            //                                                               (options|…|hide); Num *: start, list up only)
+            //   PosUp   (Num 7)  calm     arouse   <faster step>  down   (up / down: list open, on the slower / faster keys)
+            //   PosDn   prev     pause    next
+            //           deny     end      free 📷
+            //           auto (wide Num 0) ask      aid                   (Num 0: auto play / join; Num .: ask; Num Enter: aid)
             // Every slot is always emitted (hidden with .off) so nothing shifts when parts toggle.
             const cOff = !g.controls;
             const mgcOff = cOff || !g.minigame;
@@ -492,48 +496,51 @@
             const fa = actors[state.focus];
             const slower = state.slower || '', faster = state.faster || '';
             let c = '';
-            // Top row: "as <npc>" while driving an NPC; take control over Num 8 (Num =). auto = hand to AI; control =
-            // take back from auto play; release = stop driving an NPC. Options over Num 9 (Num /): options = ask the
-            // NPC for a line of the choice list; ... = deciding; hide = close the mid-scene list (dimmed on a
-            // last-stage list). Start over up (Num *): starts the highlighted line, shown only while a list is up.
+            // Top row: "with <npc>" while joined to an NPC scene (over PgUp and the NumLock slot). Options (Num /): options = ask
+            // the NPC for a line of the choice list; ... = deciding; hide = close the mid-scene list (dimmed on a
+            // last-stage list). Start (Num *): starts the highlighted line, shown only while a list is up. Slower
+            // (Num -), with the list's up cell beside it.
             if (state.acting && !cOff) {
-                c += '<span class="acting">as ' + esc(state.acting) + '</span>';
+                c += '<span class="acting">with ' + esc(state.acting) + '</span>';
             } else {
                 for (let i = 0; i < 2; i++) c += ctl(keys, '', '', i, { off: true });
             }
-            const tcLabel = state.takeControlLabel || 'auto';
-            c += ctl(keys, 'take_control', tcLabel, 2, { off: cOff });
             const optLabel = state.optionsLabel || 'options';
-            c += ctl(keys, 'options', optLabel, 3, { dim: !!state.optionsPending || !!state.optionsDim, off: cOff });
-            c += ctl(keys, '', '', 4, { off: true });
-            c += ctl(keys, 'start', 'start', 5, listOpen && state.startOn !== false ? { cls: 'list-key' } : { off: true });
+            c += ctl(keys, 'options', optLabel, 2, { dim: !!state.optionsPending || !!state.optionsDim, off: cOff });
+            c += ctl(keys, 'start', 'start', 3, listOpen && state.startOn !== false ? { cls: 'list-key' } : { off: true });
+            c += ctl(keys, 'slower', slower || NO_STEP, 4, { dim: !slower || listOpen, off: cOff });
+            c += ctl(keys, 'list_up', 'up', 5, listKey);
             c += ctl(keys, 'pos_up', 'PosUp', 0, { off: cOff });
             c += ctl(keys, 'skyrimnet', '', 1, { dim: true, off: cOff });
             c += ctl(keys, 'calm', 'calm', 2, { blocked: blocked.calm, off: mgcOff });
             c += ctl(keys, 'arouse', 'arouse', 3, { blocked: blocked.arouse, off: mgcOff });
-            c += ctl(keys, 'slower', slower || NO_STEP, 4, { dim: !slower || listOpen, off: cOff });
-            c += ctl(keys, 'list_up', 'up', 5, listKey);
+            c += ctl(keys, 'faster', faster || NO_STEP, 4, { dim: !faster || listOpen, off: cOff });
+            c += ctl(keys, 'list_down', 'down', 5, listKey);
             c += ctl(keys, 'pos_down', 'PosDn', 0, { off: cOff });
             // Stages follow enjoyment: Num 4 / 5 / 6 greyed (a press switches to timers). Timers and the last stage: not.
             const enjoyMode = state.stageMode ? state.stageMode === 'enjoy' : !!state.stageAuto;
             c += ctl(keys, 'previous', 'prev', 1, { dim: enjoyMode, off: cOff });
             c += ctl(keys, 'pause', state.pauseLabel || 'pause', 2, { dim: enjoyMode, off: cOff });
             c += ctl(keys, 'next', 'next', 3, listOpen && !listMid ? listKey : { dim: enjoyMode, off: cOff });
-            c += ctl(keys, 'faster', faster || NO_STEP, 4, { dim: !faster || listOpen, off: cOff });
-            c += ctl(keys, 'list_down', 'down', 5, listKey);
+            c += ctl(keys, '', '', 4, { off: true });
+            c += ctl(keys, '', '', 5, { off: true });
+            // Aid (Num Enter, mini-game) goes on the bottom row beside ask, greyed out without a healing / stamina spell or potion.
+            const punish = state.punish || {};
+            const aid = state.aid || {};
+            const punishOn = !!punish.show && !cOff;
+            const aidOn = !!aid.show && !mgcOff;
             c += ctl(keys, '', '', 0, { off: true });
             c += ctl(keys, 'deny', fa && fa.denied ? 'allow' : 'deny', 1, { off: cOff });
             c += ctl(keys, 'end', 'end', 2, { off: cOff });
             c += ctl(keys, 'free', (state.freeCam ? 'lock ' : 'free ') + CAM, 3, { off: cOff });
             c += ctl(keys, '', '', 4, { off: true });
             c += ctl(keys, '', '', 5, { off: true });
-            // Bottom row: ask / order / punish under free camera (always shows ask), greyed out when nobody else is in
-            // the scene; aid (mini-game) to its right, greyed out without a healing / stamina spell or potion.
-            const punish = state.punish || {};
-            const aid = state.aid || {};
-            const punishOn = !!punish.show && !cOff;
-            const aidOn = !!aid.show && !mgcOff;
-            for (let i = 0; i < 3; i++) c += ctl(keys, '', '', i, { off: true });
+            // Bottom row: auto play / join on the wide Num 0 (auto = hand to AI; control = take back from auto play;
+            // leave = leave the NPC scene the player joined), then ask / order / punish under free camera (always shows ask), greyed
+            // out when nobody else is in the scene, then aid (Num Enter, mini-game) beside it: ask and aid mirror each other.
+            c += ctl(keys, '', '', 0, { off: true });
+            const tcLabel = state.takeControlLabel || 'auto';
+            c += ctl(keys, 'take_control', tcLabel, 1, { off: cOff, cls: 'wide' });
             c += ctl(keys, 'punish', 'ask', 3, !punishOn ? { off: true } : punish.enabled ? {} :
                 { dim: true, title: 'nobody else is in the scene' });
             c += ctl(keys, 'aid', 'aid', 4, !aidOn ? { off: true } : aid.enabled ? {} :

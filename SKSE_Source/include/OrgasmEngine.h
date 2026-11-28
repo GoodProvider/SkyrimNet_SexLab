@@ -397,14 +397,15 @@ namespace OrgasmEngine
     int GetPlayerSceneSpeedLevel();
     int GetSceneSpeedLevel(RE::Actor* anchor);
 
-    // ---- HUD take-control key ----
+    // ---- HUD auto play / join key (control id take_control) ----
     /// Auto play: the engine plays the player's mini-game strategy like an NPC's (decisions included).
     /// Sticky: stays on for the player's later scenes until turned off (saved). False when the player is in
     /// no managed scene.
     bool SetAutoPlay(bool on);
     bool IsAutoPlay();
-    /// Take control of an NPC: its strategy stops and the player drives it with the HUD. Ends with the scene.
-    /// False when unmanaged or the player.
+    /// The player joins this NPC's scene (Num 0 at the NPC): the HUD keys act on that scene, the player pays
+    /// arouse / calm and is named in the narration, and the NPC's own strategy keeps playing. The player is not
+    /// added to the animation. Ends with the scene. False when unmanaged or the player.
     bool SetPlayerDriven(RE::Actor* actor, bool on);
     /// The actor's managed scene id; false when none.
     bool SceneIdOf(RE::Actor* actor, std::int32_t& sid);

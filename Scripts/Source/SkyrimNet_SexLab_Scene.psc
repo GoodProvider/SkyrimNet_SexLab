@@ -4573,6 +4573,13 @@ Function LastStage_Poll()
         Ending_MidPoll()
         return
     endif
+    ; Options list (list_mid): the player let go of the NPC they drove (or the scene lost its viewer). Close it; the
+    ; NPC's mid-scene pick must not commit on its own (2026-11-26 review R1). The stage stays.
+    if list_mid && !LastStage_SeesList()
+        Trace("LastStage_Poll", "options list closed: player no longer sees it, phase:"+list_phase)
+        LastStage_Close()
+        return
+    endif
     if list_npc_only && list_phase == 2 && !list_ui && LastStage_SeesList() && LastStage_NpcOnlyCount() <= 3
         list_ui = true
         list_npc_only = false
@@ -6351,6 +6358,12 @@ EndFunction
 
 Function LastStage_OnDecision(int choice)
     if list_phase != 1
+        return
+    endif
+    ; The player let go of the driven NPC while it decided: drop the options list instead of showing or committing it.
+    if list_mid && !LastStage_SeesList()
+        Trace("LastStage_OnDecision", "options list dropped: player no longer sees it")
+        LastStage_Close()
         return
     endif
     if choice < 0 || choice >= list_count
@@ -9827,7 +9840,7 @@ Function HotkeyChangePositions(bool backwards)
 EndFunction
 
 ; Player orgasm denial toggle (HUD deny key, Description Editor deny column).
-; denier: the NPC the player took control of (HUD take-control key); None: the player.
+; denier: who denies (the HUD passes the player, also while joined to an NPC scene); None: the player.
 Function ToggleDenyOrgasm(Actor akActor, Actor denier = None)
     int obj = GetObjFromActor(akActor)
     if obj <= 0

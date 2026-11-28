@@ -39,15 +39,15 @@ namespace Hud
             const char* legacyPath = nullptr;  // older dashboard path, used while path still holds the default
         };
 
-        // Dashboard hotkeys (VK), defaults on the numpad laid out like the HUD grid, plus PgUp / PgDn
+        // Dashboard hotkeys (VK), defaults on a Windows numpad laid out like the HUD grid, plus PgUp / PgDn
         // (pos_up / pos_down) in a column left of it.
         // Num 3 is SexLab's free camera (display only), Num 7 is SkyrimNet's. Focus keys 1-4 are fixed.
-        // take_control (Num =: auto play / control an NPC) also works outside the HUD (crosshair NPC scene). It moved
+        // take_control (Num 0: auto play / join an NPC scene) also works outside the HUD (crosshair NPC scene). It moved
         // from Num * (sexlab.hud.key_take_control) to a new path so a saved Num * does not clash with start.
         // options (Num /): toggles the mid-scene choice list (ask the NPC for a line / hide it).
         // start (Num *): starts the highlighted line; a list key only (BindListKeys), no job without a list.
         constexpr KeyBinding kBindings[] = {
-            { "take_control", "sexlab.hud.key_auto_play", VK_OEM_NEC_EQUAL, false },
+            { "take_control", "sexlab.hud.key_auto_play", VK_NUMPAD0, false },
             { "options", "sexlab.hud.key_options", VK_DIVIDE, false },
             { "start", "sexlab.hud.key_start", VK_MULTIPLY, false },
             { "pos_up", "sexlab.hud.key_pos_up", VK_PRIOR, false },
@@ -174,8 +174,10 @@ namespace Hud
                     OnAnimKey(ctl, acting);
                     return;
                 }
+                // The player denies / allows, also while joined to an NPC's scene (as the SexLab path, Menu.Hud_OnKey).
                 RE::Actor* target = focus ? ActorFor(focus) : acting;
-                if (ctl == "deny" && AnimEngineOrgasm::ToggleDeny(target ? target : acting, acting))
+                if (ctl == "deny" &&
+                    AnimEngineOrgasm::ToggleDeny(target ? target : acting, RE::PlayerCharacter::GetSingleton()))
                     return;
             }
             RE::FormID anchor = 0;
@@ -564,12 +566,13 @@ namespace Hud
             }
             if (anchor != 0) {
                 OrgasmEngine::SetPlayerDriven(ActorFor(anchor), false);
-                webui_log::info("Hud: released control of {:#x}", anchor);
+                webui_log::info("Hud: left the scene of {:#x}", anchor);
             }
         }
 
-        // Take-control key. In the player's own scene: auto play on / off. Otherwise: release the NPC the player
-        // controls, or take control of the crosshair actor when it is in a managed scene.
+        // Auto play / join key (control take_control). In the player's own scene: auto play on / off. Otherwise:
+        // leave the NPC scene the player joined, or join the crosshair actor's managed scene (the player stays out
+        // of the animation; the HUD keys act on that scene and narration names the player).
         void OnTakeControl()
         {
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -594,7 +597,7 @@ namespace Hud
             }
             RE::Actor* target = CrosshairActor();
             if (!target || target == player || !OrgasmEngine::SceneIdOf(target, sid)) {
-                webui_log::info("Hud: take control ignored (no crosshair actor in a managed scene)");
+                webui_log::info("Hud: join ignored (no crosshair actor in a managed scene)");
                 return;
             }
             if (!OrgasmEngine::SetPlayerDriven(target, true)) {
@@ -604,7 +607,7 @@ namespace Hud
             g_anchor = target->GetFormID();
             g_focus = 0;
             g_lastPush.clear();
-            webui_log::info("Hud: took control of {:#x} (scene {})", g_anchor, sid);
+            webui_log::info("Hud: joined scene {} (with {:#x})", sid, g_anchor);
         }
 
         // Options key, a toggle. No list: the acting actor's scene asks its NPC for a line of the choice list while
@@ -933,6 +936,7 @@ namespace Hud
         case 0xB5:
             return "Num /";
         case 0x8D:
+        case 0x59:  // keypad = on USB / Mac keypads (KeyHandler reads it as 0x8D)
             return "Num =";
         case 0x9C:
             return "Num Enter";
@@ -1151,26 +1155,35 @@ namespace Hud
                                                   AnimEngine::LatestScene() >= 0);
         Show(visible);
 
-        // Speed narration: one line per burst once the presses stop.
+        // Speed narration: one line per burst once the presses stop. Joined to an NPC's scene, the player is named:
+        // "<player> has <npc> pick up the pace ...".
         std::string speedMsg;
+        RE::Actor* speedSource = acting;
         RE::Actor* speedTarget = nullptr;
         {
             std::lock_guard lock(g_lock);
             if (g_speedSteps != 0 && Now() - g_speedLastPress >= kSpeedNarrateDelay) {
                 speedTarget = ActorFor(g_focus);
-                const std::string who = NameOf(acting);
                 const std::string with = speedTarget && speedTarget != acting ? " with " + NameOf(speedTarget) : "";
                 const std::string to = g_speedLevel >= 0 && g_speedLevel < OrgasmEngine::kSpeedLevelCount
                                            ? std::string(" to ") + OrgasmEngine::kSpeedLevelNames[g_speedLevel]
                                            : "";
-                speedMsg = who + (g_speedSteps > 0 ? " picks up the pace" : " slows the pace") + to + with + ".";
+                if (controlling) {
+                    speedSource = player;
+                    speedMsg = NameOf(player) + " has " + NameOf(acting) +
+                               (g_speedSteps > 0 ? " pick up the pace" : " slow the pace") + to + with + ".";
+                    speedTarget = acting;
+                } else {
+                    speedMsg =
+                        NameOf(acting) + (g_speedSteps > 0 ? " picks up the pace" : " slows the pace") + to + with + ".";
+                }
                 g_speedSteps = 0;
             } else if (!inScene) {
                 g_speedSteps = 0;
             }
         }
         if (!speedMsg.empty()) {
-            OrgasmEngine::Narrate("sexlab_speed", speedMsg, acting, speedTarget);
+            OrgasmEngine::Narrate("sexlab_speed", speedMsg, speedSource, speedTarget);
         }
 
         // SexLab's free camera turned off mid-scene: restore the normal camera (Papyrus Menu.Hud_OnKey).
@@ -1263,9 +1276,10 @@ namespace Hud
             }
             j["aid"] = { { "show", miniGame }, { "enabled", miniGame && g_aidEnabled } };
         }
-        // Take-control cell: auto = hand to AI (own scene, manual); control = take back (auto play); release = let go of NPC.
+        // Num 0 cell: auto = hand to AI (own scene, manual); control = take back (auto play); leave = leave the NPC
+        // scene the player joined.
         if (controlling) {
-            j["takeControlLabel"] = "release";
+            j["takeControlLabel"] = "leave";
         } else if (OrgasmEngine::IsAutoPlay()) {
             j["takeControlLabel"] = "control";
         } else {

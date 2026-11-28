@@ -104,6 +104,13 @@ schema:
       defaultValue: false
       category: "Prompt"
 
+    - name: "Add cum on body descriptions to prompt"
+      path: "sexlab.prompt.cum_on_body"
+      type: "bool"
+      description: "Adds warm / drying cum on a character's mouth, pussy or ass to their character bio after an orgasm (how long: Cum lasts). Off: cum is still tracked and can be cleaned, but is not described."
+      defaultValue: false
+      category: "Prompt"
+
     - name: "Add rape actions"
       path: "sexlab.actions.rape_allowed"
       type: "bool"
@@ -128,7 +135,7 @@ schema:
     - name: "Ask before starting a scene with the player"
       path: "sexlab.start.ask_player"
       type: "select"
-      description: "Whether the player gets a Yes/No box before an NPC starts a scene with them. always = always ask. never for rape = ask, except for scenes with a victim (these start at once). never = never ask. A skipped question counts as Yes, so the Animation Selector still opens when 'Open Animation Selector for new player animations' allows it. Closing that selector (Escape) after a skipped question starts the scene with a tag-matched or random animation. TargetMenu starts never ask."
+      description: "Whether the player gets a Yes/No box before an NPC starts a scene with them. always = always ask. never for rape = ask, except for scenes with a victim (these start at once). never = never ask. A skipped question counts as Yes, so the Animation Selector still opens when 'Open Animation Selector for new player animations' allows it. Closing that selector (Escape or Close) cancels the scene. TargetMenu starts never ask."
       defaultValue: "always"
       options:
         - "always"
@@ -246,7 +253,7 @@ schema:
     - name: "Cum lasts (game hours)"
       path: "sexlab.cum.duration_hours"
       type: "float"
-      description: "How long cum left on a mouth, pussy or ass after an orgasm stays in the character bio. Warm for the first game hour, then drying until this runs out. Swimming washes it off. 0 = off."
+      description: "How long cum left on a mouth, pussy or ass after an orgasm stays in the character bio. Warm for the first game hour, then drying until this runs out. Swimming washes it off. 0 = off. Shown only with Add cum on body descriptions to prompt."
       min: 0
       max: 48
       defaultValue: 4.0
@@ -389,14 +396,14 @@ schema:
       category: "Scene HUD"
       supportsOverride: false
 
-    - name: "Auto play / control key"
+    - name: "Auto play / join key"
       path: "sexlab.hud.key_auto_play"
       type: "hotkey"
-      description: "In your own scene: switches auto play on or off (the AI plays you: strategy, keys and lines). Aimed at an NPC in another scene: you drive that NPC with the HUD keys; press again to let go. Default Num = (most PC keyboards have no Num =: set another key here). It was Num *, the old take control key: set it again here if you had changed it."
+      description: "In your own scene: switches auto play on or off (the AI plays you: strategy, keys and lines). Aimed at an NPC in another scene: you join it. You stay out of the animation, the HUD keys act on that scene, your stamina and magicka pay for arouse / calm, and narration names you. Press again to leave. Default Num 0 (set it with NumLock on; with NumLock off the keypad sends other keys). It was Num *, the old take control key: set it again here if you had changed it."
       min: 1
       max: 255
       required: false
-      defaultValue: 146
+      defaultValue: 96
       category: "Scene HUD"
       supportsOverride: false
 

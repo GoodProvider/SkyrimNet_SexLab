@@ -535,9 +535,32 @@ float Function DomLevel(Actor akActor)
     return arousal * 0.24
 EndFunction
 
-; An order to this slave with no decision (SkyrimNet decisions off or failed): DOM's obedience roll.
-Bool Function RollOrder(Actor superior, Actor slave)
-    return SkyrimNet_DOM_Obedience.RollOrder(superior, slave, "masturbate_harder")
+; An ask / order / punishment to this slave with no decision (SkyrimNet off, decisions off or failed): DOM's obedience
+; roll. Mirrors SkyrimNet_DOM_Obedience.RollOrder, but passes strength to WillObey: it scales DOM's refusal chance
+; (facet x (1 - training) x strength), so a lower strength obeys more often (ask 1.0, order 0.75, punishment 0.5).
+; True when there is nothing to roll against.
+Bool Function RollOrder(Actor superior, Actor slave, float strength = 1.0)
+    if slave == None || !SkyrimNet_DOM_Obedience.NativeReady()
+        return true
+    endif
+    DOM_Actor da = SkyrimNet_DOM_API.GetSlave("SkyrimNet_SexLab_Handler_DOM", "RollOrder", slave, false) as DOM_Actor
+    if da == None || da.mind == None
+        return true
+    endif
+    if superior == None
+        superior = Game.GetPlayer()
+    endif
+    String kind = "masturbate_harder"
+    int reason = SkyrimNet_DOM_Native.KindReason(kind)
+    int facet = SkyrimNet_DOM_Native.KindFacet(kind)
+    int training = SkyrimNet_DOM_Native.KindTraining(kind)
+    ; pass all 6 args: defaults are filled at our compile time
+    Bool obeyed = da.mind.WillObey(reason, facet, training, strength, false, true)
+    if !obeyed
+        da.ChooseAnswerNo(superior)
+    endif
+    Trace("RollOrder", slave.GetDisplayName()+" strength="+strength+" obeyed="+obeyed)
+    return obeyed
 EndFunction
 
 ; The HUD bar's total: DOM's arousal. Each hundred is one step; the bar's height is the position inside the step.

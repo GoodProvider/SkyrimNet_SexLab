@@ -18,15 +18,16 @@ Adds SkyrimNet (LLM) support to SexLab Framework.
 
 ## Scene keys
 
-These keys work while you control a scene: you are in it, or you took control of the crosshair scene with Num = (most PC keyboards have no Num =: rebind it in the dashboard). They sit on the numpad and work with NumLock on or off.
+These keys work while you control a scene: you are in it, or you joined the crosshair NPC's scene with Num 0 (you stay out of the animation; narration names you). They sit on the numpad and work with NumLock on or off.
 
 ```
---------------------------------------------------------
-|               | = auto  | / options     | * start  |
-| 7 (SkyrimNet) | 8 calm  | 9 arouse      | - slower |
-| 4 previous    | 5 pause | 6 next        | + faster |
-| 1 deny        | 2 end   | 3 free camera |          |
---------------------------------------------------------
+---------------------------------------------------------
+|               | / options | * start       | - slower  |
+| 7 (SkyrimNet) | 8 calm    | 9 arouse      | + faster  |
+| 4 previous    | 5 pause   | 6 next        |           |
+| 1 deny        | 2 end     | 3 free camera | Enter aid |
+| 0 auto                    | . ask         |           |
+---------------------------------------------------------
 ```
 
 | command  | key     |
@@ -43,7 +44,7 @@ These keys work while you control a scene: you are in it, or you took control of
 | PosDn (swap back)  | PgDn |
 | end      | Num 2   |
 | faster   | Num +   |
-| auto play / take control | Num = |
+| auto play / join an NPC scene | Num 0 |
 | options (show / hide the choice list; the NPC picks the next act) | Num / |
 | start the highlighted line (only while a list is up) | Num * |
 

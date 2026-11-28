@@ -361,13 +361,14 @@ Function Effect_DomSync(Actor akActor, float miniDelta, float daring, float naiv
     endif
 EndFunction
 
-; An order to a DOM slave that got no decision (SkyrimNet decisions off or failed): DOM's obedience roll decides.
-; Always answers, so the engine's pending order is released.
-Function Effect_DomOrderRoll(Actor superior, Actor slave, int token) global
+; An ask / order / punishment to a DOM slave that got no decision (SkyrimNet off, decisions off or failed): DOM's
+; obedience roll decides. strength scales DOM's refusal chance (ask 1.0, order 0.75, punishment 0.5: lower obeys
+; more often). Always answers, so the engine's pending request is released.
+Function Effect_DomOrderRoll(Actor superior, Actor slave, int token, float strength) global
     bool obeyed = true
     SkyrimNet_SexLab_Scene_Manager manager = GetManager()
     if manager != None && manager.main != None && manager.main.handler_dom != None
-        obeyed = manager.main.handler_dom.RollOrder(superior, slave)
+        obeyed = manager.main.handler_dom.RollOrder(superior, slave, strength)
     endif
     DomOrderAnswer(token, obeyed)
 EndFunction

@@ -138,7 +138,8 @@ EndFunction
 ; Scene HUD keys (C++ Hud): SexLab thread operations on the HUD's scene. calm / arouse / focus /
 ; slower / faster never reach Papyrus (OrgasmEngine in C++).
 ; focus: the HUD's focus actor (deny key); None for the other keys.
-; anchor: the NPC the player took control of (take-control key); None: the player's own scene.
+; anchor: the NPC whose scene the player joined (Num 0 at an NPC scene); None: the player's own scene.
+; The player is the doer either way: end names the player ("<player> stops ..."), deny is the player's.
 Function Hud_OnKey(String control, Actor focus = None, Actor anchor = None)
     Actor player = Game.GetPlayer()
     if anchor == None
@@ -152,7 +153,8 @@ Function Hud_OnKey(String control, Actor focus = None, Actor anchor = None)
     endif
     Trace("Hud_OnKey", control+" as "+anchor.GetDisplayName())
     if control == "end"
-        actions.SceneStop_Target(anchor, anchor, "normally")
+        ; speaker: the player (named in the stop text); target: finds the scene (Scene_Manager.Action_Stop).
+        actions.SceneStop_Target(player, anchor, "normally")
     elseif control == "previous"
         actions.TM_StagePrev(anchor, anchor)
     elseif control == "next"
@@ -170,8 +172,8 @@ Function Hud_OnKey(String control, Actor focus = None, Actor anchor = None)
     elseif control == "deny"
         SkyrimNet_SexLab_Scene deny_scene = manager.GetSceneByActor(anchor)
         if deny_scene != None && focus != None
-            ; The player denies, also while controlling an NPC (anchor) in a scene they are not in.
-            deny_scene.ToggleDenyOrgasm(focus, Game.GetPlayer())
+            ; The player denies, also while joined to an NPC's scene (anchor) they are not in.
+            deny_scene.ToggleDenyOrgasm(focus, player)
         endif
     elseif control == "camera_lock"
         ; SexLab's free camera just went off mid-scene: normal third-person camera, look/camera-switch enabled.

@@ -22,7 +22,7 @@ Canonical source is the plugin tree. After editing, run `tools/sync_legacy_skyri
 |------|------|
 | `character_bio/0005_sexlab_variables.prompt` | Arousal / sex-active bio |
 | `character_bio/0415_sexlab_appearance.prompt` | Appearance while SexLab-active |
-| `character_bio/0416_sexlab_cum.prompt` | Warm / drying cum on mouth, pussy, ass after an orgasm |
+| `character_bio/0416_sexlab_cum.prompt` | Warm / drying cum on mouth, pussy, ass after an orgasm (only with `sexlab.prompt.cum_on_body`, default off) |
 | `system_head/0020_sexlab_setting.prompt` | System-head settings |
 | `user_final_instructions/0050_sexlab_activity.prompt` | Scene + speaking rules |
 | `user_final_instructions/0550_sexlab_narration.prompt` | Direct narration / orgasm gate; victim-speaker ACTION nudge (narration, actions offered, speaker in no live thread) |
@@ -34,7 +34,7 @@ Canonical source is the plugin tree. After editing, run `tools/sync_legacy_skyri
 
 No `0520_sexlab_dressing_instructions.prompt`.
 
-`0416_sexlab_cum.prompt` has no plugin gate (it renders with `SkyrimNetUDNG.esp` too). `Scene.AddCum` records the places (game-time days per place) in C++ (`Decorators::RecordCum`, co-saved). The prompt gates on the C++ decorator `sexlab_has_cum(actorUUID) == "1"`, then calls `sexlab_cum(actorUUID)`. It returns `{warm, drying, warm_mouth, drying_mouth}`: warm for the first game hour, drying until `sexlab.cum.duration_hours` (default 4, 0 = off), then cleared; swimming clears it too. A clothed actor seen from outside shows only the mouth.
+`0416_sexlab_cum.prompt` has no plugin gate (it renders with `SkyrimNetUDNG.esp` too). `Scene.AddCum` records the places (game-time days per place) in C++ (`Decorators::RecordCum`, co-saved). The prompt gates on the C++ decorators `sexlab_cum_in_prompt(actorUUID) == "1"` (dashboard **Add cum on body descriptions to prompt**, `sexlab.prompt.cum_on_body`, default off) and `sexlab_has_cum(actorUUID) == "1"`, then calls `sexlab_cum(actorUUID)`. It returns `{warm, drying, warm_mouth, drying_mouth}`: warm for the first game hour, drying until `sexlab.cum.duration_hours` (default 4, 0 = off), then cleared; swimming clears it too. A clothed actor seen from outside shows only the mouth.
 
 Scene afterglow and cum are Papyrus-rendered sentences (v0.34.0+), not LLM system prompts. Bind `{{sl.*}}` only. A single actor name is a string (`{{sl.name}}`), not a one-element array. Papyrus builds lowercase JSON via `ObjectToLowerCaseKeyJson`, then `RenderTemplate` + `ParseString`. Empty, error-looking, or leftover-`{{` renders fall back to the previous Papyrus sentence. The `" is orgasming."` gate is Papyrus (`GetIsOrgasming`) — see [../reference/orgasm-narration.md](../reference/orgasm-narration.md).
 
@@ -74,7 +74,7 @@ A decision template with one `[ question comply choice ]` (`comply` / `refuse`).
 
 ## Player turn decision (`decisions/sexlab/minigame_player_turn`)
 
-Auto play (HUD auto play / take-control key, Num =, in the player's own scene): one decision template for the player's turn, with the player as the focus. Questions: `strategy` (choice, when `has_strategy`), `speak` (noul, when `ask_speak`), `hotkey` (choice over `hotkeys[]`, `none` first), and the dialog answers `aid_option` / `aid_part` (when `aid_options[]` is not empty) and `punish_option` / `punish_method` / `punish_part` (when `punish_options[]` is not empty). Each question block sits in its own `{% if %}`. The DLL reads answers by these question ids and the pushed keys (`next`, `deny_p2`, `aid_3`, `punish_1`, `spell_1`, `ass`, …), so keep both as given and edit the wording around them. Flow: [../developers/orgasm-engine.md](../developers/orgasm-engine.md#take-control-and-auto-play).
+Auto play (HUD auto play / join key, Num 0, in the player's own scene): one decision template for the player's turn, with the player as the focus. Questions: `strategy` (choice, when `has_strategy`), `speak` (noul, when `ask_speak`), `hotkey` (choice over `hotkeys[]`, `none` first), and the dialog answers `aid_option` / `aid_part` (when `aid_options[]` is not empty) and `punish_option` / `punish_method` / `punish_part` (when `punish_options[]` is not empty). Each question block sits in its own `{% if %}`. The DLL reads answers by these question ids and the pushed keys (`next`, `deny_p2`, `aid_3`, `punish_1`, `spell_1`, `ass`, …), so keep both as given and edit the wording around them. Flow: [../developers/orgasm-engine.md](../developers/orgasm-engine.md#take-control-and-auto-play).
 
 ## Orgasm gate (`0550`)
 

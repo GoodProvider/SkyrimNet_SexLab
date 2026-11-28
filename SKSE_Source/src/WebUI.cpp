@@ -25,6 +25,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -520,6 +521,20 @@ void KeyHandler::SetListActive(bool active)
 
 namespace {
 
+constexpr uint32_t kNumEqualsDx = 0x8D;        // DIK_NUMPADEQUALS: what the dashboard's Num = (VK 146) maps to
+constexpr uint32_t kKeypadEqualsScan = 0x59;   // a real keypad = (USB / Mac keypads) arrives as this scancode
+std::atomic<bool> g_keypadEqualsLogged{false};
+
+/// Keyboard scancode as the bindings see it: a keypad = (0x59) counts as Num = (0x8D).
+uint32_t KeyCode(uint32_t sc)
+{
+    if (sc != kKeypadEqualsScan)
+        return sc;
+    if (!g_keypadEqualsLogged.exchange(true))
+        webui_log::info("KeyHandler: keypad = (0x59) read as Num = (0x8D)");
+    return kNumEqualsDx;
+}
+
 /// DX code of a button event: keyboard scancode, or 256 + button for the mouse (SKSE convention).
 /// 0 for anything else (wheel, gamepad).
 uint32_t HudCode(const RE::ButtonEvent* btn)
@@ -528,7 +543,7 @@ uint32_t HudCode(const RE::ButtonEvent* btn)
         return 0;
     const auto device = btn->GetDevice();
     if (device == RE::INPUT_DEVICE::kKeyboard)
-        return btn->GetIDCode();
+        return KeyCode(btn->GetIDCode());
     if (device == RE::INPUT_DEVICE::kMouse && btn->GetIDCode() < 8)
         return 256 + btn->GetIDCode();
     return 0;
@@ -640,12 +655,21 @@ RE::BSEventNotifyControl KeyHandler::ProcessEvent(RE::InputEvent* const* a_event
             }
             if (btn->GetDevice() != RE::INPUT_DEVICE::kKeyboard)
                 continue;
+            const uint32_t code = KeyCode(btn->GetIDCode());
             // Shift + menu key belongs to SkyrimNet_DOM's hotkey wheel (dom.wheel.key_shift, default Shift + \).
-            if (btn->GetIDCode() == g_menuHotkey.load() && (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
+            if (code == g_menuHotkey.load() && (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
                 continue;
-            auto it = _callbacks.find(btn->GetIDCode());
-            if (it != _callbacks.end())
+            auto it = _callbacks.find(code);
+            if (it != _callbacks.end()) {
                 toRun.push_back(it->second);
+            } else if (overlayHidden) {
+                // Diagnostic: what a key sends when nothing is bound to it, once per code per session.
+                static std::mutex unboundLock;
+                static std::set<uint32_t> unboundLogged;
+                std::lock_guard ul(unboundLock);
+                if (unboundLogged.insert(btn->GetIDCode()).second)
+                    webui_log::info("KeyHandler: key dx={:#x} has no binding", btn->GetIDCode());
+            }
         }
     }
 
