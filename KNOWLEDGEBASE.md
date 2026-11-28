@@ -2024,6 +2024,12 @@ The punished actor's strategy decision gets `PunishDecisionLine` (`"<act>. <feel
 - SexLab files one race under several race keys (a wolf: `Wolves` and `Canines`); animations name one of them per position. Match against the full set (`GetAllRaceKeys`), never one `GetRaceKey` value. AnimDB `_creatures` carries the set.
 - SexLab 1.6x `GetGender` inside a running thread reported the werewolf player as human (0) while it said creature before the scene (2026-11-07: last stage picked `B_B_CGAnal`, the DE listed human rows). AnimDB-facing casts use `Utilities.CastGender` (no `ActorTypeNPC` + a SexLab race key on `Actor.GetRace()` = creature), not `SexLabGender`. Read race keys from `Actor.GetRace()` first: a transformed player's race lives on the actor.
 
+## SexLab P+ position sexes are masks (2026-11-28, built, untested in game)
+
+**Symptom (player report, P+ 2.17.1):** after a full AnimDB rebuild (1578 rows, nothing skipped) the Scene panel listed 0–2 solo animations and 26 for a female creature against 125 for a male one. A scene started some other way showed in the list only while it played.
+**Cause:** `GetPositionSexA` returns the sexes a position allows. `PPlus.PositionGenders` folded the mask into one 1.6x gender: Male|Female and Female|Futa became male (0), CrtMale|CrtFemale became male creature (2). The exact gender filters then rejected female casts. The playing scene still showed because `HandleAnimDbQuery` adds `_also_registries` without filtering.
+**Rule:** never fold a P+ position mask into a single gender for matching. Keep `_pos_any_sex` beside `_pos_genders`; either-sex positions match on human vs creature only. Rows built before the fix need one **Rebuild AnimDB**. See [sexlab-pplus.md](docs/developers/sexlab-pplus.md) "Position sexes".
+
 ## SkyrimNet speech events: one SpeechStarted per sentence, one SpeechComplete per response (2026-11-07)
 
 **Symptom:** after an NPC orgasm, arouse was refused "(afterglow)" for 60 s; `orgasm hold ended after 60.1s`.

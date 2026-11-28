@@ -9,7 +9,7 @@ SexLabFramework Property sexlab Auto
 Function AnimDb_Open() global native
 int Function AnimDb_BeginSync(Bool force_rebuild) global native
 ; One walk row as fields. Never build row or batch JSON here: a long string held by a save can crash the game on load.
-Function AnimDb_PushRow(String registry, Bool keep_case, String name, int enabled, int source, int position_count, int stage_count, int males, int females, int male_creatures, int female_creatures, int has_creature, String race_type, int[] pos_genders, String[] pos_race_keys, String[] tags) global native
+Function AnimDb_PushRow(String registry, Bool keep_case, String name, int enabled, int source, int position_count, int stage_count, int males, int females, int male_creatures, int female_creatures, int has_creature, String race_type, int[] pos_genders, String[] pos_race_keys, String[] tags, int[] pos_any_sex) global native
 Bool Function AnimDb_EndSync() global native
 String Function AnimDb_QueryTopNAnims(String filter_json, int n) global native
 String Function AnimDb_QueryTopNTags(String filter_json, int n) global native
@@ -589,7 +589,7 @@ Function PushPPlusRow(String id, int source)
         has_creature = 1
     endif
     String[] tags = SkyrimNet_SexLab_PPlus.SceneTags(id)
-    AnimDb_PushRow(id, True, name, enabled, source, pos_count, stage_count, males, females, male_creatures, female_creatures, has_creature, race_type, genders, race_keys, tags)
+    AnimDb_PushRow(id, True, name, enabled, source, pos_count, stage_count, males, females, male_creatures, female_creatures, has_creature, race_type, genders, race_keys, tags, SkyrimNet_SexLab_PPlus.PositionAnySex(id))
 EndFunction
 
 Function LogWalkSkip(String reason, sslBaseAnimation anim)
@@ -679,7 +679,7 @@ Bool Function PushAnimRow(sslBaseAnimation anim, int source)
         i += 1
     endwhile
 
-    AnimDb_PushRow(registry, False, name, enabled, source, pos_count, stage_count, males, females, male_creatures, female_creatures, has_creature, race_type, pos_genders, anim.GetRaceTypes(), anim.GetRawTags())
+    AnimDb_PushRow(registry, False, name, enabled, source, pos_count, stage_count, males, females, male_creatures, female_creatures, has_creature, race_type, pos_genders, anim.GetRaceTypes(), anim.GetRawTags(), None)
     return True
 EndFunction
 

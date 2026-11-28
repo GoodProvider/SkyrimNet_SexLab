@@ -4,6 +4,10 @@ Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
 ## Unreleased
 
+### SexLab P+: missing animations in the Scene panel
+- Fixed: on SexLab P+, many animations were missing from the Scene panel's list (solo animations, female creatures, and positions any sex can play). They only showed while playing
+- After updating, P+ players must run **Rebuild Animation Database** once (Settings panel in the SexLab overlay)
+
 ### Ask before a scene
 - New setting **Ask before starting a scene with the player** (Animation Selection): always, never for rape, or never
 - When it does not ask, the scene goes ahead as if you said Yes (the Animation Selector still opens if that setting allows it)

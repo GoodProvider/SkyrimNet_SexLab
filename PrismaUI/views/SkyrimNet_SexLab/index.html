@@ -14056,6 +14056,8 @@
         function scMatrixOrder(pos, a, seat) {
             const want = (a && a._pos_genders) || [];
             const noOrg = (a && a._pos_no_orgasm) || [];
+            // SexLab P+ positions that take either sex (AnimDB PosAnySex).
+            const anyPos = (a && a._pos_any_sex) || [];
             if (!pos.length || want.length !== pos.length) return null;
             // Position-0 pin: only its actor in slot 0. Gender grey: no sex test (AnimDB SeatForMatrix anySex, 2026-11-18).
             const seatFirst = seat === undefined ? scSeatFirst() : (seat || 0);
@@ -14065,7 +14067,7 @@
                 const slotOrgasm = !Number(noOrg[i]);
                 const s = scOrgasmState(scPosFid(p));
                 if (s >= 0 && slotOrgasm !== (s === 1)) return false;
-                if (!slotOrgasm || anySex) return true;
+                if (!slotOrgasm || anySex || Number(anyPos[i])) return true;
                 const w = Number(want[i]);
                 return scPosIntersex(p) ? (w === 0 || w === 1) : w === scPosGender(p);
             };
@@ -14108,9 +14110,11 @@
             };
             const order = new Array(pos.length).fill(-1);
             const used = new Set();
+            // SexLab P+ either-sex slots (AnimDB PosAnySex) fill last, so fixed-sex slots get their actors first.
+            const anyPos = a._pos_any_sex || [];
             const fill = (match) => {
                 for (let i = 0; i < want.length; i++) {
-                    if (order[i] >= 0) continue;
+                    if (order[i] >= 0 || Number(anyPos[i])) continue;
                     const w = Number(want[i]);
                     // Prefer the actor already in this slot so a matching order stays put.
                     const ok = (p, k) => !used.has(k) && match(scPosGender(p), w) && (!creature(w) || raceFits(p, i));
@@ -14123,6 +14127,18 @@
             };
             fill((g, w) => g === w);
             fill((g, w) => sex(g) === sex(w) && creature(g) === creature(w));
+            // Either-sex slots: any actor of the same kind (human / creature).
+            if (anyPos.some(Number)) {
+                for (let i = 0; i < want.length; i++) {
+                    if (order[i] >= 0 || !Number(anyPos[i])) continue;
+                    const k = creature(want[i]);
+                    const j = pos.findIndex((p, x) => !used.has(x) && creature(scPosGender(p)) === k &&
+                        (!k || raceFits(p, i)));
+                    if (j < 0) continue;
+                    order[i] = j;
+                    used.add(j);
+                }
+            }
             return order.some(j => j < 0) ? null : order;
         }
 
@@ -15443,6 +15459,8 @@
             const genders = (a._pos_genders || []).map((g, gi) => {
                 // No orgasm expected: gender is not matched for that position ('-').
                 if ((a._pos_no_orgasm || [])[gi]) return '-';
+                // SexLab P+ position that takes either sex: '*' (human) / 'C*' (creature).
+                if (Number((a._pos_any_sex || [])[gi])) return (g | 0) >= 2 ? 'C*' : '*';
                 return scGenderLabel(g);
             }).join(' ');
             const stages = (a._stage_count != null) ? a._stage_count : '';

@@ -62,14 +62,21 @@ namespace SlsbLoader
             return race.empty() || race == "Human";
         }
 
-        /// 1.6x coding, as SkyrimNet_SexLab_PPlus.PositionGenders: human male / futa 0, female 1; creature 2,
-        /// female-only creature 3.
+        /// 1.6x coding, as SkyrimNet_SexLab_PPlus.PositionGenders: human female when it allows female and not male
+        /// (female, female + futa), else 0; creature 3 when female-only, else 2.
         int GenderOf(const nlohmann::json& pos)
         {
             const auto& sex = ObjOr(pos, "sex");
             if (IsHuman(pos))
-                return BoolOr(sex, "male") || BoolOr(sex, "futa") ? 0 : 1;
+                return BoolOr(sex, "female") && !BoolOr(sex, "male") ? 1 : 0;
             return BoolOr(sex, "female") && !BoolOr(sex, "male") ? 3 : 2;
+        }
+
+        /// As SkyrimNet_SexLab_PPlus.PositionAnySex: 1 when the position allows both male and female.
+        int AnySexOf(const nlohmann::json& pos)
+        {
+            const auto& sex = ObjOr(pos, "sex");
+            return BoolOr(sex, "male") && BoolOr(sex, "female") ? 1 : 0;
         }
 
         /// .slr header: u8 version, 7 bytes, u8 length + pack_name (equals the .slsb.json pack_name).
@@ -113,6 +120,7 @@ namespace SlsbLoader
                                             : nlohmann::json::array();
 
             std::vector<int> genders;
+            std::vector<int> any_sex;
             std::vector<std::string> races;
             std::vector<bool> futa;
             int counts[4] = { 0, 0, 0, 0 };
@@ -120,6 +128,7 @@ namespace SlsbLoader
             for (const auto& p : poss) {
                 const int g = GenderOf(p);
                 genders.push_back(g);
+                any_sex.push_back(AnySexOf(p));
                 futa.push_back(BoolOr(ObjOr(p, "sex"), "futa"));
                 ++counts[g];
                 // SLSB race display name. TODO(parity): P+ GetRaceKeyPositionA may return its race key instead.
@@ -157,6 +166,7 @@ namespace SlsbLoader
             row["_has_creature"] = counts[2] + counts[3] > 0 ? 1 : 0;
             row["_race_type"] = race_type;
             row["_pos_genders"] = genders;
+            row["_pos_any_sex"] = any_sex;
             row["_pos_race_keys"] = races;
             row["_tags"] = tags;
 

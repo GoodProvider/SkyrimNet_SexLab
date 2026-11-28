@@ -31,6 +31,9 @@ namespace AnimationDB
         std::vector<std::string> pos_race_keys;
         std::vector<std::string> tags;
         std::vector<int> pos_no_orgasm;
+        /// 1 per position that takes either sex (SexLab P+ position mask allows Male+Female, or CrtMale+CrtFemale):
+        /// gender filters only check human vs creature there. Empty for SexLab 1.6x rows.
+        std::vector<int> pos_any_sex;
         std::vector<std::string> pos_speaking_modifiers; // CSV-per-position (stage 1 resolved; Papyrus compat)
         std::vector<int> pos_clothed;                    // 0/1 per position (stage 1 resolved)
         std::unordered_map<int, std::string> stage_descriptions; // resolved (carry-forward)

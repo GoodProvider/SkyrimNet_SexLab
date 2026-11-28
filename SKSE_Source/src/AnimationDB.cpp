@@ -279,7 +279,8 @@ CREATE TABLE IF NOT EXISTS animations (
   stage_tags TEXT,
   transitions TEXT,
   file_tags TEXT,
-  creator TEXT
+  creator TEXT,
+  pos_any_sex TEXT
 );
 CREATE TABLE IF NOT EXISTS animation_tags (
   registry TEXT,
@@ -332,6 +333,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             if (!EnsureColumn("animations", "file_tags", "TEXT"))
                 return false;
             if (!EnsureColumn("animations", "creator", "TEXT"))
+                return false;
+            if (!EnsureColumn("animations", "pos_any_sex", "TEXT"))
                 return false;
             return true;
         }
@@ -513,7 +516,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 "SELECT registry,name,enabled,source,position_count,stage_count,males,females,"
                 "male_creatures,female_creatures,has_creature,race_type,pos_genders,pos_race_keys,"
                 "tags,pos_no_orgasm,pos_speaking_modifiers,stage_descriptions,stage_has_description,sync_gen,"
-                "pos_clothed,stage_speaking,stage_clothed,stage_tags,transitions,file_tags,creator "
+                "pos_clothed,stage_speaking,stage_clothed,stage_tags,transitions,file_tags,creator,pos_any_sex "
                 "FROM animations";
             if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) != SQLITE_OK)
                 return;
@@ -571,6 +574,10 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 } catch (...) {
                 }
                 row.creator = col(26);
+                try {
+                    row.pos_any_sex = JsonToVecInt(nlohmann::json::parse(col(27).empty() ? "[]" : col(27)));
+                } catch (...) {
+                }
                 g_rows[row.registry] = std::move(row);
             }
             sqlite3_finalize(stmt);
@@ -619,8 +626,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 "INSERT INTO animations(registry,name,enabled,source,position_count,stage_count,males,females,"
                 "male_creatures,female_creatures,has_creature,race_type,pos_genders,pos_race_keys,tags,"
                 "pos_no_orgasm,pos_speaking_modifiers,stage_descriptions,stage_has_description,sync_gen,"
-                "pos_clothed,stage_speaking,stage_clothed,stage_tags,transitions,file_tags,creator) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                "pos_clothed,stage_speaking,stage_clothed,stage_tags,transitions,file_tags,creator,pos_any_sex) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(registry) DO UPDATE SET "
                 "name=excluded.name,enabled=excluded.enabled,source=excluded.source,"
                 "position_count=excluded.position_count,stage_count=excluded.stage_count,"
@@ -633,7 +640,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 "stage_has_description=excluded.stage_has_description,sync_gen=excluded.sync_gen,"
                 "pos_clothed=excluded.pos_clothed,stage_speaking=excluded.stage_speaking,"
                 "stage_clothed=excluded.stage_clothed,stage_tags=excluded.stage_tags,"
-                "transitions=excluded.transitions,file_tags=excluded.file_tags,creator=excluded.creator";
+                "transitions=excluded.transitions,file_tags=excluded.file_tags,creator=excluded.creator,"
+                "pos_any_sex=excluded.pos_any_sex";
             if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
                 ++g_sync_upsert_failures;
                 webui_log::warn("AnimationDB: upsert prepare failed for '{}': {}", row.registry,
@@ -676,6 +684,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             bind_text(JsonDump(row.transitions.is_object() ? row.transitions : nlohmann::json::object()));
             bind_text(JsonDump(VecStrToJson(row.file_tags)));
             bind_text(row.creator);
+            bind_text(JsonDump(VecIntToJson(row.pos_any_sex)));
             if (sqlite3_step(stmt) != SQLITE_DONE) {
                 ++g_sync_upsert_failures;
                 webui_log::warn("AnimationDB: upsert failed for '{}': {}", row.registry, sqlite3_errmsg(g_db));
@@ -1090,6 +1099,18 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             return i >= 0 && i < static_cast<int>(row.pos_no_orgasm.size()) && row.pos_no_orgasm[i] != 0;
         }
 
+        // A position that takes either sex (pos_any_sex, SexLab P+ position masks): only human vs creature counts.
+        bool PosAnySex(const AnimRow& row, int i)
+        {
+            return i >= 0 && i < static_cast<int>(row.pos_any_sex.size()) && row.pos_any_sex[i] != 0;
+        }
+
+        // Either gender fits position i: no orgasm expected there, or the position takes either sex.
+        bool PosEitherGender(const AnimRow& row, int i)
+        {
+            return PosNoOrgasm(row, i) || PosAnySex(row, i);
+        }
+
         // FilterSpec::orgasm: which of the row's positions expect an orgasm (pos_no_orgasm; none listed = all do).
         bool OrgasmFits(const AnimRow& row, int mode, const std::vector<CastOrgasm>& cast, bool anySex)
         {
@@ -1104,8 +1125,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                     continue;
                 ++orgasms;
                 const int g = i < static_cast<int>(row.pos_genders.size()) ? row.pos_genders[i] : -1;
-                const bool male = g == 0 || g == 2;
-                const bool female = g == 1 || g == 3;
+                const bool male = g == 0 || g == 2 || PosAnySex(row, i);
+                const bool female = g == 1 || g == 3 || PosAnySex(row, i);
                 if ((mode == 3 && !male) || (mode == 4 && !female))
                     ++other;
             }
@@ -1128,7 +1149,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             if (i < 0 || i >= static_cast<int>(row.pos_genders.size()))
                 return false;
             const int have = row.pos_genders[i];
-            if (PosNoOrgasm(row, i))
+            if (PosEitherGender(row, i))
                 return (have >= 2) == (g >= 2);
             return have == g;
         }
@@ -1144,7 +1165,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             GenderSlots s;
             for (int i = 0; i < static_cast<int>(row.pos_genders.size()); ++i) {
                 const int g = row.pos_genders[i];
-                if (PosNoOrgasm(row, i)) {
+                if (PosEitherGender(row, i)) {
                     if (g >= 2)
                         ++s.freeCreature;
                     else
@@ -1499,8 +1520,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             const bool posOrgasm = !PosNoOrgasm(row, pos);
             if (a.orgasm >= 0 && posOrgasm != (a.orgasm != 0))
                 return false;
-            if (!posOrgasm || anySex)
-                return true;  // no-orgasm positions take either human sex
+            if (!posOrgasm || anySex || PosAnySex(row, pos))
+                return true;  // no-orgasm and any-sex positions take either human sex
             const int g = row.pos_genders[pos];
             return a.sex == 2 ? (g == 0 || g == 1) : g == a.sex;
         };
@@ -2474,6 +2495,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             row.pos_genders = JsonToVecInt(anim["_pos_genders"]);
         else if (anim.contains("pos_genders"))
             row.pos_genders = JsonToVecInt(anim["pos_genders"]);
+        if (anim.contains("_pos_any_sex") && anim["_pos_any_sex"].is_array())
+            row.pos_any_sex = JsonToVecInt(anim["_pos_any_sex"]);
 
         if (anim.contains("_pos_race_keys"))
             row.pos_race_keys = JsonToVecStr(anim["_pos_race_keys"]);
@@ -2507,6 +2530,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 bool same = it->second.source == row.source && it->second.name == row.name &&
                             it->second.tags == row.tags &&
                             it->second.pos_genders == row.pos_genders &&
+                            it->second.pos_any_sex == row.pos_any_sex &&
                             it->second.position_count == row.position_count &&
                             it->second.enabled == row.enabled;
                 if (same) {

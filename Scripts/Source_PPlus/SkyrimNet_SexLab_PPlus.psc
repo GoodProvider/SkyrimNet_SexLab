@@ -286,7 +286,9 @@ int Function NumStages(String id) global
 EndFunction
 
 ; Per position, 1.6x GetGender coding: 0 male (or futa), 1 female, 2 male creature, 3 female creature.
-; GetPositionSexA is a bit flag per position: Male 0x1 | Female 0x2 | Futa 0x4 | CrtMale 0x8 | CrtFemale 0x10.
+; GetPositionSexA is a mask of the sexes a position ALLOWS: Male 0x1 | Female 0x2 | Futa 0x4 | CrtMale 0x8 |
+; CrtFemale 0x10. A position that allows Female and not Male (Female, Female|Futa) is female; Male or Male|Female
+; stays 0 here, and PositionAnySex marks the ones that take either sex.
 int[] Function PositionGenders(String id) global
     int[] flags = SexLabRegistry.GetPositionSexA(id)
     int[] out = Utility.CreateIntArray(flags.Length)
@@ -295,7 +297,7 @@ int[] Function PositionGenders(String id) global
         int f = flags[i]
         bool human = Math.LogicalAnd(f, 0x7) != 0
         if human
-            if Math.LogicalAnd(f, 0x5) == 0
+            if Math.LogicalAnd(f, 0x2) != 0 && Math.LogicalAnd(f, 0x1) == 0
                 out[i] = 1
             else
                 out[i] = 0
@@ -304,6 +306,26 @@ int[] Function PositionGenders(String id) global
             out[i] = 3
         else
             out[i] = 2
+        endif
+        i += 1
+    endwhile
+    return out
+EndFunction
+
+; Per position, 1 when it takes either sex: a human position allowing Male and Female, or a creature position
+; allowing CrtMale and CrtFemale. AnimDB gender filters then only check human vs creature there.
+int[] Function PositionAnySex(String id) global
+    int[] flags = SexLabRegistry.GetPositionSexA(id)
+    int[] out = Utility.CreateIntArray(flags.Length)
+    int i = 0
+    while i < flags.Length
+        int f = flags[i]
+        if Math.LogicalAnd(f, 0x7) != 0
+            if Math.LogicalAnd(f, 0x3) == 0x3
+                out[i] = 1
+            endif
+        elseif Math.LogicalAnd(f, 0x18) == 0x18
+            out[i] = 1
         endif
         i += 1
     endwhile

@@ -392,6 +392,7 @@ namespace PapyrusBindings_WebUI
         j["_stage_count"] = row.stage_count;
         j["_tags"] = row.tags;
         j["_pos_genders"] = row.pos_genders;
+        j["_pos_any_sex"] = row.pos_any_sex;
         j["_pos_no_orgasm"] = row.pos_no_orgasm;
         j["_pos_speaking_modifiers"] = row.pos_speaking_modifiers;
         j["_clothed"] = row.pos_clothed;

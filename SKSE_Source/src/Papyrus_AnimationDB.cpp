@@ -159,6 +159,7 @@ namespace PapyrusBindings_AnimationDB
             j["_has_creature"] = row.has_creature;
             j["_race_type"] = row.race_type;
             j["_pos_genders"] = row.pos_genders;
+            j["_pos_any_sex"] = row.pos_any_sex;
             j["_pos_race_keys"] = row.pos_race_keys;
             j["_tags"] = row.tags;
             j["_pos_no_orgasm"] = row.pos_no_orgasm;
@@ -237,7 +238,8 @@ namespace PapyrusBindings_AnimationDB
         std::int32_t enabled, std::int32_t source, std::int32_t position_count, std::int32_t stage_count,
         std::int32_t males, std::int32_t females, std::int32_t male_creatures, std::int32_t female_creatures,
         std::int32_t has_creature, RE::BSFixedString race_type, std::vector<std::int32_t> pos_genders,
-        std::vector<RE::BSFixedString> pos_race_keys, std::vector<RE::BSFixedString> tags)
+        std::vector<RE::BSFixedString> pos_race_keys, std::vector<RE::BSFixedString> tags,
+        std::vector<std::int32_t> pos_any_sex)
     {
         const auto text = [](const RE::BSFixedString& s) { return std::string(s.c_str() ? s.c_str() : ""); };
         const auto texts = [&](const std::vector<RE::BSFixedString>& list) {
@@ -267,6 +269,11 @@ namespace PapyrusBindings_AnimationDB
             { "_pos_race_keys", texts(pos_race_keys) },
             { "_tags", texts(tags) },
         };
+        // SexLab P+ only (1.6x passes None): keep it absent rather than all zeros so 1.6x rows stay unchanged.
+        if (!pos_any_sex.empty()) {
+            pos_any_sex.resize(positions, 0);
+            row["_pos_any_sex"] = pos_any_sex;
+        }
         if (keep_case)
             row["_case"] = 1;
         AnimationDB::QueueSyncRow(std::move(row));

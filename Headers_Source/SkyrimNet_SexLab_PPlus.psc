@@ -81,6 +81,9 @@ EndFunction
 int[] Function PositionGenders(String id) global
     return None
 EndFunction
+int[] Function PositionAnySex(String id) global
+    return None
+EndFunction
 String[] Function PositionRaceKeys(String id) global
     return None
 EndFunction

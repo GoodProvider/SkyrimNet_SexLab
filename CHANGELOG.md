@@ -2,6 +2,11 @@
 
 ## Unreleased — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
 
+### SexLab P+ either-sex positions in AnimDB
+- P+ `GetPositionSexA` is a mask of the sexes a position allows. `PPlus.PositionGenders` folded Male|Female and Female|Futa into male and CrtMale|CrtFemale into male creature, so gender-matched queries dropped most solo and female-creature rows (player log: 1578 rows, solo `gender_match` 0–2 results, `fc` 26 vs `mc` 125). Female|Futa now maps to female. The new `PPlus.PositionAnySex` fills a new AnimDB row field `pos_any_sex` (column added by `MigrateSchema`, `_pos_any_sex` in row JSON). `PosGenderFits`, `SlotsOf`, `SeatForMatrix` and `OrgasmFits` treat those positions as either gender (human vs creature only). The WebUI seating (`scOrderForAnim` fills them last, `scMatrixOrder`) does the same, and the AnimDB row gender column shows `*` / `C*`. `SlsbLoader` has the same mapping.
+- `AnimDb_PushRow` native gained a trailing `int[] pos_any_sex` (1.6x walk passes None). Rows built before this need **Rebuild AnimDB**; a non-forced resync also refreshes them, because `pos_any_sex` is part of the unchanged-row check.
+- Untested on SexLab P+ in game.
+
 ### Cum on body descriptions toggle
 - New dashboard bool **Add cum on body descriptions to prompt** (`sexlab.prompt.cum_on_body`, Prompt, **default off**). `0416_sexlab_cum.prompt` now also gates on the new C++ decorator `sexlab_cum_in_prompt` (`Config.cpp` `RegisterDecorators`). Behaviour change: the warm / drying cum bio lines are hidden until this is turned on. Cum tracking, expiry (`sexlab.cum.duration_hours`), the orgasm narration cum clause and Clean Cum (action and TargetMenu) are unchanged.
 
