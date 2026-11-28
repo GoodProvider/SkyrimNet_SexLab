@@ -1287,14 +1287,16 @@ namespace Hud
         }
         // Options cell (a toggle): ... while the NPC decides, hide while the mid-scene list is up, else options
         // (dimmed on a last-stage list, which it can't hide). Start cell: shown while a list is up.
+        // g_listMid is read once here and reused by the stage-mode block below (2026-11-26 review R7).
+        bool listMidRead = false;
         {
             bool pending = false;
-            bool mid = false;
             {
                 std::lock_guard lock(g_lock);
                 pending = g_optionsPending;
-                mid = g_listMid;
+                listMidRead = g_listMid;
             }
+            const bool mid = listMidRead;
             const bool showPending = pending && !listVisible;
             j["optionsLabel"] = showPending ? "\xE2\x80\xA6" : (listVisible && mid) ? "hide" : "options";  // U+2026
             j["optionsPending"] = showPending;
@@ -1308,12 +1310,7 @@ namespace Hud
         // Stage mode (Scene.StageMode_Cycle): "enjoy" greys Num 4 / 5 / 6 (a press switches to timers); "timer" and
         // "last" (the last stage, or the end list up) do not.
         std::string stageMode = OrgasmEngine::StageModeOf(acting);
-        bool listMid = false;
-        {
-            std::lock_guard lock(g_lock);
-            listMid = g_listMid;
-        }
-        if (listVisible && !listMid) {
+        if (listVisible && !listMidRead) {
             stageMode = "last";
         }
         j["stageMode"] = stageMode;

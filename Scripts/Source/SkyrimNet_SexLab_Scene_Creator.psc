@@ -2041,13 +2041,15 @@ sslBaseAnimation[] Function TryFemdomFirst()
         endif
         i += 1
     endwhile
+    ; Restore the saved count on a miss (not num_tags -= 1): AddTag may skip or remap the tag.
+    int saved_tags = num_tags
     AddTag("femdom")
     sslBaseAnimation[] found = QuerySexLabAnimsFromAnimDb(num_tags, num_tags_suppress)
     if HasAnimList(found)
         Trace("TryFemdomFirst", "femdom first: "+found.length)
         return found
     endif
-    num_tags -= 1
+    num_tags = saved_tags
     Trace("TryFemdomFirst", "femdom first: no match, dropped")
     return manager.empty
 EndFunction

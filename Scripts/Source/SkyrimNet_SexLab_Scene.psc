@@ -4378,8 +4378,10 @@ Function Options_Request()
         return
     endif
     SkyrimNet_SexLab_WebUI.LastStage_Request(sid, caller, LastStage_CastNames(), thread.HasPlayer, LastStage_OptionsJson())
-    RegisterForSingleUpdate(1.0)
-    Trace("Options_Request", "asking "+GetDisplayName(caller)+" lines:"+list_count+" ai:"+LastStage_AiCount()+" stage:"+thread.Stage)
+    ; 0.5, not 1.0: this replaces any pending update, and the scene's fast ticks (orgasm window, Num 4 move) use 0.5
+    ; (2026-11-26 review R5).
+    RegisterForSingleUpdate(0.5)
+    Trace("Options_Request", "asking"+GetDisplayName(caller)+" lines:"+list_count+" ai:"+LastStage_AiCount()+" stage:"+thread.Stage)
 EndFunction
 
 ; Options key pressed again (Hud OnOptions, 2026-11-26): hide the mid-scene list, or drop the ask while the NPC is
