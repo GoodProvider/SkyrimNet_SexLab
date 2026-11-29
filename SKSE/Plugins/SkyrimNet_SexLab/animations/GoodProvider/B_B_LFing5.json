@@ -1,18 +1,32 @@
 {
-  "version": "3.0",
-  "stage 1": {
-    "description": "{{sl.actors.0}} sits on floor with legs spread wide. {{sl.actors.1}} fingers {{sl.actors.0}} pussy and looks into {{sl.actors.0}}'s eyes."
-  },
-  "stage 2": {
-    "description": "{{sl.actors.0}} sits on floor with legs spread wide. {{sl.actors.1}} kiss and fists {{sl.actors.0}}."
-  },
-  "stage 3": {
-    "description": "{{sl.actors.0}} ass raised in the air, legs spred wide, and on hands and feet. {{sl.actors.1}} kiss and fists {{sl.actors.0}}."
-  },
-  "stage 4": {
-    "description": "{{sl.actors.0}} ass raised in the air, legs spred wide, and shoulders on the ground. {{sl.actors.1}} fists {{sl.actors.0}}."
-  },
-  "stage 5": {
-    "description": "{{sl.actors.0}} lays on back with on toes. {{sl.actors.1}} on knees fisting {{sl.actors.0}}."
-  }
+    "clothed": [
+        0,
+        0
+    ],
+    "orgasm_expected": [
+        1,
+        0
+    ],
+    "speaking_modifiers": [
+        [
+            "_pleasure_"
+        ],
+        []
+    ],
+    "stage 1": {
+        "description": "{{sl.actors.0}} sits on floor with legs spread wide. {{sl.actors.1}} fingers {{sl.actors.0}} pussy and looks into {{sl.actors.0}}'s eyes."
+    },
+    "stage 2": {
+        "description": "{{sl.actors.0}} sits on floor with legs spread wide. {{sl.actors.1}} sits kissing and fingering {{sl.actors.0}}."
+    },
+    "stage 3": {
+        "description": "{{sl.actors.0}} raises ass into the air, spreads legs wide, moving onto hands and feet. {{sl.actors.1}} pulls back looking at {{sl.actors.0}}'s pussy and starts to fuck {{sl.actors.0}} with {{sl.actors.1}}'s fingers."
+    },
+    "stage 4": {
+        "description": "{{sl.actors.0}} ass raised in the air, legs spred wide, and shoulders on the ground. {{sl.actors.1}} fists {{sl.actors.0}}."
+    },
+    "stage 5": {
+        "description": "{{sl.actors.0}} lays on back with on toes. {{sl.actors.1}} on knees fisting {{sl.actors.0}}."
+    },
+    "version": "3.0"
 }

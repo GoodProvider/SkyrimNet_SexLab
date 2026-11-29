@@ -1,4 +1,14 @@
 {
+    "stage 1": {
+        "description": "{{sl.actors.1}} and {{sl.actors.0}} stand facing each other. {{sl.actors.1}}'s arms wrap around {{sl.actors.0}}'s waist."
+    },
+    "stage 2": {
+        "description": ""
+    },
+    "stage 3": {
+        "description": ""
+    },
+    "version": "3.0",
     "clothed": [
         1,
         1
@@ -10,6 +20,5 @@
     "speaking_modifiers": [
         [],
         []
-    ],
-    "version": "3.0"
+    ]
 }
