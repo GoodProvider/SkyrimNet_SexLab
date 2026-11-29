@@ -1,6 +1,21 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.7
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.8
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
+
+## 0.37.8
+
+### DOM slaves
+- With a DOM slave as the stage primary, `OrgasmEngine.cpp` `StageFollowPrimary` spreads DOM level 0–25 over stages 1..N−2, enters N−1 in one move two passive arousals (`domPassiveGain`) before DOM arousal 100 or at chance > 0, and goes to the final stage on the melt. `StageHoldCap` is 0 for a DOM primary.
+- An orgasm-expected position with no Vaginal / Anal / Oral tag (e.g. APFisting) now gets an act base: `Handler_DOM.SetSceneExpected` (from `Scene.Engine_SetSkills`) lets `PlayedBase` use the lowest V/A/O multiplier; DOM's `had*Sex` flags are untouched.
+
+### Bondage panel
+- `BondageCatalog.cpp` no longer filters on `zad_Lockable` / `unit.lockable`, so standard plugs and vaginal piercings list and show as equipped; `GetDatabase` logs a per-group count.
+
+### Injury Engine
+- `SexLab_Punish_Whipping_Oral_Target` / `_Speaker` are off when Injury Engine is installed (`get_global_value injury_engine_installed != 1`); its `TortureBegins` actions whip instead.
+
+### Docs
+- New `docs/reference/devices.md` (BondagePanel device tree); `docs/developers/orgasm-engine.md` covers the DOM stage bands and act base fallback.
 
 ## 0.37.7
 

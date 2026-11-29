@@ -12,10 +12,10 @@
     <project>SkyrimNet_SexLab</project>
     <summary>Bridge mod between SkyrimNet (LLM) and SexLab Framework.</summary>
     <repository_root>c:\Skyrim\dev\mods\SkyrimNet_SexLab</repository_root>
-    <updated>2026-11-28</updated>
-    <base_tag>0.37.6</base_tag>
-    <next_version>0.37.7</next_version>
-    <version_status>Makefile VERSION 0.37.7 (2026-11-28); info.json and FOMOD info.xml / ModuleConfig.xml written by make release; latest git tag 0.37.6; 0.37.7 not tagged</version_status>
+    <updated>2026-11-29</updated>
+    <base_tag>0.37.7</base_tag>
+    <next_version>0.37.8</next_version>
+    <version_status>Makefile VERSION 0.37.8 (2026-11-29); info.json and FOMOD info.xml / ModuleConfig.xml written by make release; latest git tag 0.37.7; 0.37.8 not tagged</version_status>
     <related_artifacts>
       <artifact role="release rules (human)">release-guide.md</artifact>
       <artifact role="release skill (agent)">.cursor/skills/release/SKILL.md</artifact>
@@ -60,12 +60,14 @@
     <file>docs/reference/orgasm-narration.md</file>
     <file>docs/reference/scene-settings.md</file>
     <file>docs/reference/tag-synonyms.md</file>
+    <file>docs/reference/devices.md</file>
     <file>release-checkpoint.xml</file>
     <file>release-guide.md</file>
     <file>.cursor/skills/release/SKILL.md</file>
   </doc_files>
 
   <status>
+    <note>2026-11-29: 0.37.8 since tagged 0.37.7. Delta: a0d45c1b DOM stages follow DOM (StageFollowPrimary DOM bands, N−1 two passive arousals early, StageHoldCap 0 for a DOM primary) + Handler_DOM.SetSceneExpected act base fallback (APFisting); 042ddde7 BondageCatalog drops the zad_Lockable filter (plugs / vaginal piercings) + new docs/reference/devices.md; a1abafa6 whip actions off with Injury Engine (get_global_value injury_engine_installed). Their CHANGELOG.md bullets had been written into the tagged 0.37.7 sections; moved to 0.37.8 and 0.37.7 restored to the tag text. Topics: DOM slaves, Bondage panel, Injury Engine; Docs in CHANGELOG.md / developer only. Maintainer: all tested. Docs (orgasm-engine.md, devices.md, KNOWLEDGEBASE) already current. Omit: extern/, OStimNet submodule pointer, checkpoints/.</note>
     <note>2026-11-28: 0.37.7 since tagged 0.37.6. Delta: 2b915cb0 ask before scenes (sexlab.start.ask_player), sexlab.tags.player_mode, victim / attacker action descriptions + 0550 narration ACTION line; 0f503637 / bf313a16 / b1737b3d options key (Num /), start key (Num *), auto play / join on Num 0, no-decision obeys (WillObey strength), HUD aid row, cum-on-body toggle (sexlab.prompt.cum_on_body); 4ebc9fec Handler_DOM.SyncSceneActs (DOM act flags stuck off), added to CHANGELOG.md in this pass; 1aa072bb femdom rollback / options poll / HUD lock; 0cb5bedf P+ pos_any_sex (Rebuild AnimDB); 12e22f7f denied DOM melt hidden from HUD (checkpoints/2026-11-28-denied-orgasm-hud 01). Topics: Options key and hotkeys, Ask before a scene, Animation Selector setting, Femdom first, DOM slaves, Prepare list, Cum on body descriptions toggle, Who is the victim, SexLab P+ missing animations (untested). Maintainer: only P+ untested. Docs (hotkeys.md, webui.md, prompts.md, actions.md, overview.md, orgasm-engine.md, orgasm-narration.md) already current. Omit: extern/, OStimNet submodule pointer, checkpoints/.</note>
     <note>2026-11-19: 0.37.6 since tagged 0.37.5. Delta: 2b676418 solo scenes narrate masturbation (Scene.GetDescriptionFromTags solo / masturbation first; Engine_SetSkills and start first-times need 2+ actors; checkpoints/2026-11-19-wrong-description 01). Maintainer verified in game (solo toy scene, 2-actor vaginal scene without anidata). Topic: Solo scenes (all three changelogs). Unreleased player / developer sections became 0.37.6. No docs/ row touched (tag fallback text is not documented under docs/). Omit: extern/, checkpoints/.</note>
     <note>2026-11-18 (later): 4f79589e never-started gate (Scene.AnimationEnd: no finish DN / afterglow / overflow when status != STATUS_ACTIVE; checkpoints/2026-11-14-never-started 02) folded into untagged 0.37.5 per maintainer; the CHANGELOG.md 0.37.6 (unreleased) section was removed. New topic Scene that never started (untested), before Bug Fixes in all three changelogs. orgasm-narration.md gained the never-started line. .7z rebuilt. Omit: extern/, checkpoints/.</note>
