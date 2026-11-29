@@ -2173,6 +2173,10 @@ Function Engine_SetSkills()
             if obj > 0
                 SNSL_JMap.setInt(obj, "orgasm_expected", expected as int)
             endif
+            ; DOM slave: an expected position with no Vaginal / Anal / Oral tag still gets a step roll base.
+            if main.handler_dom.IsDOMSlave(a)
+                main.handler_dom.SetSceneExpected(a, expected)
+            endif
         endif
         i += 1
     endwhile

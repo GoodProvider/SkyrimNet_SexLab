@@ -84,6 +84,10 @@ EndFunction
 Function SyncSceneActs(Actor akActor, bool vaginal, bool anal, bool oral)
 EndFunction
 
+; Scene start / animation change: whether the slave's position expects an orgasm (act base fallback).
+Function SetSceneExpected(Actor akActor, bool expected)
+EndFunction
+
 ; Upper-right DOM enjoyment list (sexlab.hud.dom_enjoyment): pushes every value behind DOM's orgasm decision.
 Function PushEnjoymentBreakdown(Actor akActor)
 EndFunction

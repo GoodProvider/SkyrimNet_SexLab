@@ -61,6 +61,12 @@ namespace OrgasmEngine
         constexpr double kRestSecs = 2.0;           // NPC strategy: rest after running out of stamina / magicka
         constexpr double kStageBackMinSecs = 3.0;   // stage by enjoyment: time on a stage before it may move back
         constexpr double kStageStepMinSecs = 4.0;   // stage by enjoyment: time on a stage before the next step forward
+        // DOM slave stages (StageFollowPrimary). Handler_DOM.DomLevel is arousal x 0.24 below DOM arousal 100, so the
+        // impossible stages span level 0..25; at DOM arousal 100 she can become aroused, and once aroused the same
+        // StepRoll may melt her, so the second-to-last stage starts kDomLeadSteps passive arousals before 100.
+        constexpr float kDomCanArouse = 25.0f;           // DomLevel at DOM arousal 100
+        constexpr float kDomArousalCanArouse = 100.0f;   // DOM arousal_factor where she can become aroused
+        constexpr float kDomLeadSteps = 2.0f;            // passive arousals of lead before kDomArousalCanArouse
         constexpr double kOrgasmHoldSpeechGrace = 4.0;  // orgasm hold: DN send + slack on top of the speech estimate
         constexpr double kStageMoveResend = 3.0;    // stage by enjoyment: re-send a move SetStage has not confirmed
 
@@ -187,6 +193,11 @@ namespace OrgasmEngine
             float domArousal = 0.0f;  // HUD bar total, DOM's arousal_factor (SetDomStep); not saved
             float domStepChance = 0.0f;  // chance the next step roll succeeds, the HUD's % (SetDomStep); not saved
             std::string domLabel;     // HUD bar text (SetDomStep); not saved
+            // DOM arousal one passive step adds, measured from a pure passive sync (steps, no mini-game delta) and the
+            // SetDomStep that follows it; 0 until measured. StageFollowPrimary's lead into the second-to-last stage.
+            float domPassiveGain = 0.0f;
+            float domArousalBeforeSync = 0.0f;
+            int domPassiveSteps = 0;  // > 0: a pure passive sync is out, waiting on its SetDomStep
             float domStepAcc = 0.0f;
             bool domPrepaid = false;  // DOM's own recurring adds cancelled for this scene
             double lastDomSyncAt = 0.0;
@@ -2343,6 +2354,7 @@ namespace OrgasmEngine
         // stage, so enjoyment hovering at a threshold cannot flip it every tick. stageFloor: the stage's own timer went
         // past the band; do not undo that. Forward goes one stage at a time, kStageStepMinSecs on each, so a band jump
         // (1 -> 4) plays every stage in between instead of cutting straight there (2026-11-15 log: 1 -> 3/5 at once).
+        // Except a DOM primary's move into the second-to-last stage: one move, since the melt may follow at once.
         void StageFollowPrimary(SceneState& sc, RE::FormID primary, Effects& fx, double now)
         {
             if (sc.paused || !sc.staged || sc.primaryFinished || sc.endHold || sc.stage >= sc.stageCount || sc.gateAwait ||
@@ -2366,12 +2378,33 @@ namespace OrgasmEngine
                 StagePunish(sc, st, fx);
             }
             const std::int32_t last = sc.stageCount - 1;
-            const auto band = static_cast<std::int32_t>(std::ceil(st.enjoyment * static_cast<float>(last) / kMaxEnjoyment));
+            // DOM slave primary: while orgasm is impossible the level's share of 0..kDomCanArouse spreads over stages
+            // 1..N-2. The second-to-last stage starts kDomLeadSteps passive arousals before DOM arousal 100 (or at
+            // chance > 0): becoming aroused and the melt roll share one StepRoll, so waiting for chance > 0 lost the
+            // race (2026-11-28 log: aroused at 19:52:23, melted 2.5 s later at stage 3/5). It is entered in one move.
+            // The melt goes to the final stage (primaryFinished). A plain primary uses N-1 equal enjoyment bands.
+            std::int32_t band = 0;
+            float lead = 0.0f;
+            if (st.dom) {
+                const std::int32_t impossibleTop = std::max(1, last - 1);
+                const float gain = st.domPassiveGain > 0.0f
+                                       ? st.domPassiveGain
+                                       : kDomStep * (g_settings.domArousalScale +
+                                                        (sc.hasPlayer ? g_settings.domArousalScalePlayer : 0.0f));
+                lead = kDomArousalCanArouse - kDomLeadSteps * gain;
+                band = st.domChance > 0.0f || st.domArousal >= lead
+                           ? last
+                           : std::clamp(static_cast<std::int32_t>(std::ceil(
+                                            st.enjoyment * static_cast<float>(impossibleTop) / kDomCanArouse)),
+                                 1, impossibleTop);
+            } else {
+                band = static_cast<std::int32_t>(std::ceil(st.enjoyment * static_cast<float>(last) / kMaxEnjoyment));
+            }
             std::int32_t target = std::clamp(std::max(band, sc.stageFloor), 1, last);
             if (target == sc.stage) {
                 sc.stageSnap = false;
             }
-            if (target > sc.stage) {
+            if (target > sc.stage && !(st.dom && target == last)) {
                 if (sc.stageElapsed < kStageStepMinSecs) {
                     return;
                 }
@@ -2381,8 +2414,11 @@ namespace OrgasmEngine
                 (target == sc.stageMoveTarget && now - sc.stageMoveAt < kStageMoveResend)) {
                 return;
             }
-            webui_log::info("OrgasmEngine: scene {} stage follows {:#x} enjoyment={:.1f} band={} floor={}: {} -> {}/{}",
-                sc.sid, primary, st.enjoyment, band, sc.stageFloor, sc.stage, target, sc.stageCount);
+            webui_log::info(
+                "OrgasmEngine: scene {} stage follows {:#x} enjoyment={:.1f} dom={} chance={:.3f} arousal={:.1f} lead={:.1f} "
+                "band={} floor={}: {} -> {}/{}",
+                sc.sid, primary, st.enjoyment, st.dom, st.domChance, st.domArousal, lead, band, sc.stageFloor, sc.stage,
+                target, sc.stageCount);
             sc.stageMoveTarget = target;
             sc.stageMoveAt = now;
             fx.stageMoves.push_back({ primary, target, sc.sid });
@@ -2663,6 +2699,8 @@ namespace OrgasmEngine
                                     const bool prepay = !st.domPrepaid;
                                     st.domPrepaid = true;
                                     fx.domSyncs.push_back({ id, st.domDelta, daring, naivety, share, prepay, sc.hasPlayer });
+                                    st.domPassiveSteps = steps > 0 && st.domDelta == 0.0f && !prepay ? steps : 0;
+                                    st.domArousalBeforeSync = st.domArousal;
                                     if (steps > 0 || prepay || st.domDelta != 0.0f) {
                                         webui_log::info(
                                             "OrgasmEngine: dom step {:#x} steps={} progress={:.1f} daring={} naivety={} "
@@ -3678,6 +3716,11 @@ namespace OrgasmEngine
         if (PrimaryOf(sc) == 0 && timer > 0.0f) {
             return timer;
         }
+        // A DOM slave primary: the stages wait on DOM (impossible -> 1..N-2, possible -> N-1, melt -> final), so no
+        // cap pushes a held stage past what DOM allows.
+        if (const auto pa = g_actors.find(PrimaryOf(sc)); pa != g_actors.end() && pa->second.dom) {
+            return 0.0f;
+        }
         // The player is in the scene or drives one of its actors (2026-11-18): no cap, the stages move by enjoyment
         // (or the stage keys) only. Same test as PlayerScene, which is defined further down.
         bool player = sc.hasPlayer;
@@ -4048,6 +4091,16 @@ namespace OrgasmEngine
             const float total = std::max(0.0f, arousal);
             if (std::lround(total) != std::lround(st->domArousal) || label != st->domLabel) {
                 webui_log::info("OrgasmEngine: dom step bar {:#x} -> {} '{}'", st->id, total, label);
+            }
+            if (st->domPassiveSteps > 0) {
+                const float gain = (total - st->domArousalBeforeSync) / static_cast<float>(st->domPassiveSteps);
+                if (gain > 0.0f) {
+                    if (std::abs(gain - st->domPassiveGain) >= 0.05f) {
+                        webui_log::info("OrgasmEngine: dom passive gain {:#x} -> {:.2f} per step", st->id, gain);
+                    }
+                    st->domPassiveGain = gain;
+                }
+                st->domPassiveSteps = 0;
             }
             st->domArousal = total;
             st->domLabel = std::move(label);

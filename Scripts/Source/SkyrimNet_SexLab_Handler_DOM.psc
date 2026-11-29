@@ -9,6 +9,8 @@ String storage_actor_orgasm_message_key = "skyrimnet_sexlab_domactor_orgasm_mess
 String storage_behaviour_key = "skyrimnet_sexlab_dom_behaviour"
 ; The last non-zero step share: the size of the next step roll (HUD %, list).
 String storage_last_share_key = "skyrimnet_sexlab_dom_last_share"
+; Scene.Engine_SetSkills: 1 when the slave's position expects an orgasm in the current animation.
+String storage_scene_expected_key = "skyrimnet_sexlab_dom_scene_expected"
 
 
 
@@ -289,7 +291,7 @@ Function AddArousal(Actor akActor, float delta)
 EndFunction
 
 ; The best modifier among the acts played so far; 0 when none.
-float Function PlayedBase(DOM_Mind mind)
+float Function PlayedBase(DOM_Mind mind, Actor akActor)
     float base = 0.0
     if mind.hadVaginalSex
         base = mind.MOD_Vaginal
@@ -300,13 +302,29 @@ float Function PlayedBase(DOM_Mind mind)
     if mind.hadOralSex && mind.MOD_Oral > base
         base = mind.MOD_Oral
     endif
+    ; DOM's act multipliers only know the Vaginal / Anal / Oral tags. An orgasm-expected position in another
+    ; act (APFisting: Pussy, Fisting) had base 0, so no step roll could land (2026-11-28 log). Use the lowest
+    ; of the three; DOM's had*Sex flags stay off, so its training and virginity do not change.
+    if base <= 0.0 && SceneExpected(akActor)
+        base = mind.MOD_Vaginal
+        if mind.MOD_Anal < base
+            base = mind.MOD_Anal
+        endif
+        if mind.MOD_Oral < base
+            base = mind.MOD_Oral
+        endif
+    endif
     return base
+EndFunction
+
+bool Function SceneExpected(Actor akActor)
+    return akActor != None && StorageUtil.GetIntValue(akActor, storage_scene_expected_key, 0) == 1
 EndFunction
 
 ; DOM_Mind.IsOrgasmingAfterArousal's additive terms before the arousal multiplier, without its random
 ; ones, with handleSexOrgasm's act base. share < 1: a step roll's slice of the act (StepRoll).
 float Function ScoreBase(DOM_Mind mind, Actor akActor, float share = 1.0)
-    float base = PlayedBase(mind)
+    float base = PlayedBase(mind, akActor)
     float speed = 0.25
     if mind.DOM01 != None
         speed = mind.DOM01.train_speed_orgasm
@@ -706,7 +724,7 @@ Function PushEnjoymentBreakdown(Actor akActor)
     n = BreakdownRow(labels, lows, highs, kinds, n, "needed for next step", needed, needed, 0, true)
     n = BreakdownRow(labels, lows, highs, kinds, n, "step " + (stepIndex + 1) + ": " + StepLabel(mind, akActor), 0.0, 0.0, 3, true)
 
-    float base = PlayedBase(mind)
+    float base = PlayedBase(mind, akActor)
     float speed = 0.25
     bool separateBase = false
     if mind.DOM01 != None
@@ -980,12 +998,12 @@ Function StepRoll(Actor akActor, bool hasPlayer, float share)
         Trace("StepRoll", "--- "+GetDisplayName(akActor)+" cannot orgasm: aroused_for:"+mind.is_aroused_for+" enraptured_for:"+mind.is_enraptured_for+" arousal:"+mind.arousal_factor)
         return
     endif
-    float base = PlayedBase(mind)
+    float base = PlayedBase(mind, akActor)
     if mind.DOM01 != None && mind.DOM01.DOMSexlab != None && mind.DOM01.DOMSexlab.separateOrgasmToggle
         base = 1000.0
     endif
     if base <= 0.0
-        Trace("StepRoll", "--- "+GetDisplayName(akActor)+" no act base: v/a/o="+mind.hadVaginalSex+"/"+mind.hadAnalSex+"/"+mind.hadOralSex)
+        Trace("StepRoll", "--- "+GetDisplayName(akActor)+" no act base: v/a/o="+mind.hadVaginalSex+"/"+mind.hadAnalSex+"/"+mind.hadOralSex+" expected:"+SceneExpected(akActor))
         return
     endif
     Trace("StepRoll", GetDisplayName(akActor)+" base:"+base+" share:"+share+" arousal:"+mind.arousal_factor+" aroused_for:"+mind.is_aroused_for+" player:"+hasPlayer)
@@ -1031,6 +1049,16 @@ Function SyncSceneActs(Actor akActor, bool vaginal, bool anal, bool oral)
         mind.hadOralSex = true
     endif
     Trace("SyncSceneActs", GetDisplayName(akActor)+" v/a/o "+before_v+"/"+before_a+"/"+before_o+" -> "+mind.hadVaginalSex+"/"+mind.hadAnalSex+"/"+mind.hadOralSex)
+EndFunction
+
+; Scene start and every animation change (Scene.Engine_SetSkills), after no_orgasm / clean: whether this
+; slave's position expects an orgasm. PlayedBase falls back to the lowest act base when no V/A/O act is on.
+Function SetSceneExpected(Actor akActor, bool expected)
+    if akActor == None
+        return
+    endif
+    StorageUtil.SetIntValue(akActor, storage_scene_expected_key, expected as int)
+    Trace("SetSceneExpected", GetDisplayName(akActor)+" "+expected)
 EndFunction
 
 int Function GetThreads()
