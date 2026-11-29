@@ -215,9 +215,9 @@ namespace BondageCatalog
             std::unordered_map<std::string, nlohmann::json> byGroup;
             std::size_t kept = 0;
             try {
+                // No unit.lockable filter: DD NG sets it from zad_Lockable, which plain plugs and
+                // vaginal piercings lack (the belt holds them), so they would never be listed.
                 for (const auto& [invKey, unit] : api->GetDatabase()) {
-                    if (!unit.lockable)
-                        continue;
                     auto* inv = unit.deviceInventory ? unit.deviceInventory : invKey;
                     auto* rendered = unit.deviceRendered;
                     if (!inv || !rendered)
@@ -237,8 +237,14 @@ namespace BondageCatalog
                 webui_log::error("BondageCatalog GetDatabase: unknown exception");
                 return nlohmann::json::array();
             }
+            std::string perGroup;
+            for (const char* name : kGroupOrder) {
+                auto it = byGroup.find(name);
+                if (it != byGroup.end() && !it->second.empty())
+                    perGroup += std::format(" {}={}", name, it->second.size());
+            }
             auto groups = GroupsFromMap(byGroup);
-            webui_log::info("BondageCatalog GetDatabase groups={} devices={}", groups.size(), kept);
+            webui_log::info("BondageCatalog GetDatabase groups={} devices={}{}", groups.size(), kept, perGroup);
             return groups;
         }
 
@@ -256,8 +262,6 @@ namespace BondageCatalog
                     continue;
                 auto* rendered = api->GetDeviceRender(armor);
                 if (!rendered)
-                    continue;
-                if (!rendered->HasKeywordString("zad_Lockable") && !armor->HasKeywordString("zad_Lockable"))
                     continue;
                 if (SkipQuestOrUnlocked(armor, rendered))
                     continue;

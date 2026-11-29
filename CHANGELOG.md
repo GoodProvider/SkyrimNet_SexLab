@@ -2,6 +2,9 @@
 
 ## [0.37.7](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.7) — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
 
+### Bondage panel
+- **Plugs listed (2026-11-28):** Plug Vaginal / Plug Anal now list soul gem, inflatable and the other standard plugs from every DD mod, and Piercing Vaginal lists its devices. A worn plug now shows as equipped. Before, only the Pears of Anguish showed. The catalog skipped every device without DD's `zad_Lockable` keyword, and plugs and piercings don't have it because the belt holds them in (`BondageCatalog.cpp` `GroupsFromDatabase` / `GroupsFromArmorScan`). The `GetDatabase` log line now also gives a per-group count.
+
 ### Options key and hotkeys
 - **HUD aid row (2026-11-27):** *aid* (Num Enter) moved to the bottom row beside *ask* (Num .), since they mirror each other: `Num 0 | Num . | Num Enter`. The row above is now deny / end / free camera.
 - **No decision = obey (2026-11-27):** with no SkyrimNet decision (SkyrimNet off, no decisions provider, strategy decisions off, a failed request), an asked / ordered / punished NPC now switches to the requested strategy (asks used to do nothing; a punishment picked the order key or Focused, ignoring the punished-for request). It is narrated "agrees to …". A Diary of Mine slave rolls DOM obedience instead, now also for asks and plain punishments, and obeys more often the firmer the request: ask strength 1.0, order 0.75, punishment 0.5 (`Effect_DomOrderRoll` gained a `strength` arg; `Handler_DOM.RollOrder` passes it to `WillObey`).

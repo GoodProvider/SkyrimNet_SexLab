@@ -34,6 +34,7 @@ SkyrimNet ↔ SexLab bridge.
 | Scene settings | [docs/reference/scene-settings.md](docs/reference/scene-settings.md) |
 | Extension panels | [docs/reference/extension-panels.md](docs/reference/extension-panels.md) |
 | Tag synonyms | [docs/reference/tag-synonyms.md](docs/reference/tag-synonyms.md) |
+| Bondage devices (BondagePanel tree) | [docs/reference/devices.md](docs/reference/devices.md) |
 | Quirks | [KNOWLEDGEBASE.md](KNOWLEDGEBASE.md) |
 | Release | [release-guide.md](release-guide.md), [.cursor/skills/release/SKILL.md](.cursor/skills/release/SKILL.md) |
 | Dependency API drift | [.cursor/skills/dependancy-drift/SKILL.md](.cursor/skills/dependancy-drift/SKILL.md) |
