@@ -1,5 +1,13 @@
 # Knowledgebase
 
+## Denied DOM melt flashed the HUD (2026-11-28, built, untested in game)
+
+Record: [checkpoints/2026-11-28-denied-orgasm-hud/01-checkpoint.md](checkpoints/2026-11-28-denied-orgasm-hud/01-checkpoint.md).
+
+- **Symptom:** Bob denied Coralyn (DOM slave). Bob's orgasm sent SexLab `OrgasmStart`; DOM's own `handleSexOrgasm` rolled and melted her. The narration said "Coralyn was denied an orgasm", but the HUD flashed, counted it and reset her enjoyment 99 → 0.
+- **Cause:** `DOMSlave_Orgasmed` called `NoteExternalOrgasm` before `Scene.OrgasmCustom` checked `deny_orgasm`. The engine's `sceneBlocked` only stops *our* step roll (`share=0`), not DOM's full roll.
+- **Fix:** `DOMSlave_Orgasmed` drops the melt when `Scene.IsOrgasmDenied`. DOM is still refractory internally, so `DomStepLabel` shows `orgasm denied` in place of `just orgasmed` while denied.
+
 ## No decision: asks / orders / punishments are obeyed; DOM strength (2026-11-27, built, untested in game)
 
 Record: [checkpoints/2026-11-26-review/06-checkpoint.md](checkpoints/2026-11-26-review/06-checkpoint.md).

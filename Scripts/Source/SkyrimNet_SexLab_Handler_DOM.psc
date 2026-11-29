@@ -159,6 +159,13 @@ Function DOMSlave_Orgasmed(Actor slave, String msg)
         endif
         DelayMeltNarration(slave, msg)
     else
+        ; DOM rolls its own orgasm (e.g. handleSexOrgasm on SexLab's OrgasmStart) and ignores the deny.
+        ; Scene.OrgasmCustom drops the narration, so drop it here too, before the engine records it:
+        ; otherwise the HUD flashes, counts and resets enjoyment for an orgasm nobody hears about.
+        if manager.GetSceneByActor(slave).IsOrgasmDenied(slave)
+            Trace("DOMSlave_Orgasmed", "--- "+GetDisplayName(slave)+" orgasm denied, melt not recorded: "+msg)
+            return
+        endif
         ; OrgasmEngine: count, cooldown, HUD flash, SkyrimNet_SexLab_Orgasm event. DOM's text still narrates.
         if SkyrimNet_SexLab_OrgasmEngine.IsManaged(slave)
             SkyrimNet_SexLab_OrgasmEngine.NoteExternalOrgasm(slave, "dom")
@@ -599,7 +606,15 @@ String Function DomStepLabel(Actor akActor)
     if mind == None
         return ""
     endif
-    return StepLabel(mind, akActor)
+    String label = StepLabel(mind, akActor)
+    ; A melt while denied is not recorded (DOMSlave_Orgasmed), but DOM is still refractory from it.
+    if label == "just orgasmed" && manager != None
+        SkyrimNet_SexLab_Scene sl_scene = manager.GetSceneByActor(akActor)
+        if sl_scene != None && sl_scene.IsOrgasmDenied(akActor)
+            return "orgasm denied"
+        endif
+    endif
+    return label
 EndFunction
 
 Bool Function CouldOrgasm(Actor akActor)

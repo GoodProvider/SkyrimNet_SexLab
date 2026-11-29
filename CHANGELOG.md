@@ -2,6 +2,9 @@
 
 ## Unreleased — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
 
+### Denied DOM slave melt no longer shows on the HUD
+- DOM rolls its own orgasm (e.g. on SexLab's `OrgasmStart` when the partner orgasms) and ignores the deny. The narration already dropped such a melt, but the HUD still flashed, counted the orgasm and reset enjoyment. `Handler_DOM.DOMSlave_Orgasmed` now drops a denied melt before `NoteExternalOrgasm` (new `Scene.IsOrgasmDenied`), and the DOM step label reads `orgasm denied` instead of `just orgasmed` while the deny holds.
+
 ### SexLab P+ either-sex positions in AnimDB
 - P+ `GetPositionSexA` is a mask of the sexes a position allows. `PPlus.PositionGenders` folded Male|Female and Female|Futa into male and CrtMale|CrtFemale into male creature, so gender-matched queries dropped most solo and female-creature rows (player log: 1578 rows, solo `gender_match` 0–2 results, `fc` 26 vs `mc` 125). Female|Futa now maps to female. The new `PPlus.PositionAnySex` fills a new AnimDB row field `pos_any_sex` (column added by `MigrateSchema`, `_pos_any_sex` in row JSON). `PosGenderFits`, `SlotsOf`, `SeatForMatrix` and `OrgasmFits` treat those positions as either gender (human vs creature only). The WebUI seating (`scOrderForAnim` fills them last, `scMatrixOrder`) does the same, and the AnimDB row gender column shows `*` / `C*`. `SlsbLoader` has the same mapping.
 - `AnimDb_PushRow` native gained a trailing `int[] pos_any_sex` (1.6x walk passes None). Rows built before this need **Rebuild AnimDB**; a non-forced resync also refreshes them, because `pos_any_sex` is part of the unchanged-row check.

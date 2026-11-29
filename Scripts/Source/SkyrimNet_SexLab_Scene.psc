@@ -9862,6 +9862,11 @@ EndFunction
 ; permission." / "<denier> permits <actor> to orgasm."), never a DN. from_llm is informational (trace only).
 ; narrate false: no plain deny / allow event (an orgasm on allow still narrates).
 ; Returns false when the state already matched (nothing changed).
+bool Function IsOrgasmDenied(Actor akActor)
+    int obj = GetObjFromActor(akActor)
+    return obj > 0 && SNSL_JMap.getInt(obj, "deny_orgasm") == 1
+EndFunction
+
 bool Function SetDenyOrgasm(Actor akActor, bool deny, Actor denier, bool from_llm = false, bool narrate = true)
     int obj = GetObjFromActor(akActor)
     if thread == None || akActor == None || obj <= 0

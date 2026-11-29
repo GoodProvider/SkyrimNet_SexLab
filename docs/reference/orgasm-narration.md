@@ -71,7 +71,7 @@ The C++ OrgasmEngine ([../developers/orgasm-engine.md](../developers/orgasm-engi
 ## Rules
 
 - Dom: `Handler_DOM.DOMSlave_Orgasmed` → `Scene_Manager.OrgasmCustom` appends `". "+name+" is orgasming."`. `Scene.OrgasmCustom` strips it again into the melt key; the builder re-adds the slave in the orgasming sentence.
-- `Scene.OrgasmCustom` returns without stash / total bump / DN when the actor's `deny_orgasm==1`. `no_orgasm` (not expected) no longer blocks: it only stops passive gain.
+- `Scene.OrgasmCustom` returns without stash / total bump / DN when the actor's `deny_orgasm==1`. `Handler_DOM.DOMSlave_Orgasmed` drops a denied melt earlier, before `NoteExternalOrgasm`, so the engine (HUD flash, count, enjoyment reset, group join) never records it either. `no_orgasm` (not expected) no longer blocks: it only stops passive gain.
   - DOM rolls its own orgasm (`DOM_Mind.IsOrgasmingAfterArousal`) and ignores SexLab `DisableOrgasm`. Its `should_be_noorgasm` only shifts the odds, so the bridge must gate what it reports.
   - Exception: `ignore_no_orgasm=true` (Description Editor orgasm button, `Scene.WebUI_ForceOrgasm`) narrates anyway.
 - The Dom player-orgasm tease (`squirms under your grasp` / `your orgasm submerges you`) is **not** a slave climax. `DOMSlave_Orgasmed` must return without `OrgasmCustom` or DN.
