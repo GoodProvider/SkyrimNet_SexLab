@@ -1,31 +1,59 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.7
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
-## Unreleased
+## 0.37.7
 
-### SexLab P+: missing animations in the Scene panel
-- Fixed: on SexLab P+, many animations were missing from the Scene panel's list (solo animations, female creatures, and positions any sex can play). They only showed while playing
-- After updating, P+ players must run **Rebuild Animation Database** once (Settings panel in the SexLab overlay)
+### Options key and hotkeys
+- **Num /** shows or hides a choice list mid-scene: the NPC picks what to do next while it plays
+- **Num \*** starts the highlighted line of any list; **Num 0** is now auto play / take control
+- If you saved Num = for auto play, it stays until you reset it in the dashboard
+- Num 0 at an NPC-only scene now joins it ("with Nina" / *leave*); narration names you
+- The HUD follows a Windows numpad; *aid* (Num Enter) sits beside *ask* (Num .) on the bottom row
+- With no AI decision, an asked / ordered / punished NPC now agrees and does what you asked
+- A Diary of Mine slave rolls obedience instead; an ask is obeyed most, a punishment least
+- Fixed: a key bound to Num = did nothing on keypads with a real = key
 
 ### Ask before a scene
-- New setting **Ask before starting a scene with the player** (Animation Selection): always, never for rape, or never
-- When it does not ask, the scene goes ahead as if you said Yes (the Animation Selector still opens if that setting allows it)
-- Only **Start** in the Animation Selector starts the scene; closing it (Escape or Close) cancels the scene
+- New setting **Ask before starting a scene with the player** (Animation Selection)
+- Choices: always, never for rape, or never
+- When it does not ask, the scene goes ahead as if you said Yes
+- The Animation Selector still opens if its own setting allows it
+- Only **Start** in the Animation Selector starts the scene; Escape or Close cancels it
 
-### Femdom
-- When women force a man (every attacker female, every victim male), the **femdom** tag is tried first: in the Animation Selector and when no selector opens
+### Animation Selector setting
+- **Open Animation Selector for new player animations** is now a pulldown
+- Choices: always, never for rape, or never
+- never for rape: scenes with a victim skip the selector and use a matching or random animation
+- If you had it switched off, set it to **never** after updating
+
+### Femdom first
+- When women force a man (every attacker female, every victim male), **femdom** is tried first
+- This applies in the Animation Selector and when no selector opens
 - If no animation matches with femdom, the tag is dropped and a normal animation is used
 - A woman forcing a woman no longer adds femdom
 
-### Who is the victim
-- Fixed: the LLM could make the attacker the victim (Nia assaulted Bob, but the scene made Nia the victim). The assault and punishment actions now say plainly who is the victim
-- Fixed: narrating that someone rapes the NPC you are talking to ("Bob rapes Nia") did not start a scene; the NPC described it but never started it
+### DOM slaves
+- Fixed: a denied DOM slave who climaxed anyway still flashed and counted an orgasm on the HUD
+- While denied, the slave's step bar reads *orgasm denied* instead of *just orgasmed*
+- Fixed: DOM slaves could not orgasm in a SexLab scene when Diary of Mine's act flags were stuck
 
-### Animation Selector setting
-- **Open Animation Selector for new player animations** is now a pulldown: always, never for rape, or never
-- never for rape: scenes with a victim skip the selector and use a matching or random animation
-- If you had it switched off, set it to **never** after updating
+### Prepare list
+- After a prepare you see the full last-stage list again; only the NPC's choices are limited
+
+### Cum on body descriptions toggle
+- New dashboard setting **Add cum on body descriptions to prompt** (default off)
+- Off hides the warm / drying cum bio lines; cum is still tracked, narrated and can be cleaned
+
+### Who is the victim
+- Fixed: the LLM could make the attacker the victim (Nia assaulted Bob, but Nia became the victim)
+- The assault and punishment actions now say plainly who is the victim
+- Fixed: narrating that someone rapes the NPC you talk to ("Bob rapes Nia") did not start a scene
+
+### SexLab P+ missing animations (untested)
+- Fixed: on SexLab P+, many animations were missing from the Scene panel's list
+- Missing were solo animations, female creatures, and positions any sex can play
+- After updating, P+ players must run **Rebuild Animation Database** once (Settings panel)
 
 ## 0.37.6
 

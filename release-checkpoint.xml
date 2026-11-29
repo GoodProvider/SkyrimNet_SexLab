@@ -12,10 +12,10 @@
     <project>SkyrimNet_SexLab</project>
     <summary>Bridge mod between SkyrimNet (LLM) and SexLab Framework.</summary>
     <repository_root>c:\Skyrim\dev\mods\SkyrimNet_SexLab</repository_root>
-    <updated>2026-11-19</updated>
-    <base_tag>0.37.5</base_tag>
-    <next_version>0.37.6</next_version>
-    <version_status>Makefile VERSION 0.37.6 (2026-11-19); info.json and FOMOD info.xml / ModuleConfig.xml written by make release; latest git tag 0.37.5; 0.37.6 not tagged</version_status>
+    <updated>2026-11-28</updated>
+    <base_tag>0.37.6</base_tag>
+    <next_version>0.37.7</next_version>
+    <version_status>Makefile VERSION 0.37.7 (2026-11-28); info.json and FOMOD info.xml / ModuleConfig.xml written by make release; latest git tag 0.37.6; 0.37.7 not tagged</version_status>
     <related_artifacts>
       <artifact role="release rules (human)">release-guide.md</artifact>
       <artifact role="release skill (agent)">.cursor/skills/release/SKILL.md</artifact>
@@ -66,6 +66,7 @@
   </doc_files>
 
   <status>
+    <note>2026-11-28: 0.37.7 since tagged 0.37.6. Delta: 2b915cb0 ask before scenes (sexlab.start.ask_player), sexlab.tags.player_mode, victim / attacker action descriptions + 0550 narration ACTION line; 0f503637 / bf313a16 / b1737b3d options key (Num /), start key (Num *), auto play / join on Num 0, no-decision obeys (WillObey strength), HUD aid row, cum-on-body toggle (sexlab.prompt.cum_on_body); 4ebc9fec Handler_DOM.SyncSceneActs (DOM act flags stuck off), added to CHANGELOG.md in this pass; 1aa072bb femdom rollback / options poll / HUD lock; 0cb5bedf P+ pos_any_sex (Rebuild AnimDB); 12e22f7f denied DOM melt hidden from HUD (checkpoints/2026-11-28-denied-orgasm-hud 01). Topics: Options key and hotkeys, Ask before a scene, Animation Selector setting, Femdom first, DOM slaves, Prepare list, Cum on body descriptions toggle, Who is the victim, SexLab P+ missing animations (untested). Maintainer: only P+ untested. Docs (hotkeys.md, webui.md, prompts.md, actions.md, overview.md, orgasm-engine.md, orgasm-narration.md) already current. Omit: extern/, OStimNet submodule pointer, checkpoints/.</note>
     <note>2026-11-19: 0.37.6 since tagged 0.37.5. Delta: 2b676418 solo scenes narrate masturbation (Scene.GetDescriptionFromTags solo / masturbation first; Engine_SetSkills and start first-times need 2+ actors; checkpoints/2026-11-19-wrong-description 01). Maintainer verified in game (solo toy scene, 2-actor vaginal scene without anidata). Topic: Solo scenes (all three changelogs). Unreleased player / developer sections became 0.37.6. No docs/ row touched (tag fallback text is not documented under docs/). Omit: extern/, checkpoints/.</note>
     <note>2026-11-18 (later): 4f79589e never-started gate (Scene.AnimationEnd: no finish DN / afterglow / overflow when status != STATUS_ACTIVE; checkpoints/2026-11-14-never-started 02) folded into untagged 0.37.5 per maintainer; the CHANGELOG.md 0.37.6 (unreleased) section was removed. New topic Scene that never started (untested), before Bug Fixes in all three changelogs. orgasm-narration.md gained the never-started line. .7z rebuilt. Omit: extern/, checkpoints/.</note>
     <note>2026-11-18: 0.37.5 since tagged 0.37.4 (7f36e701). Delta: fe27339f victim ending off still jumps + mid path list; 6d978b24 SEXLAB_STOP lone victim (sexlab_scene_actor_count); fba51c4a force unlock / stale OStim flag + clean actions (checkpoints 2026-11-14-manual-unlock 01-11); b33508a8 Intent pulldown, Prepare actions, gender panel, C column, per-entry intent, HUD intent, DEBUG-DELETE lines removed (checkpoints 12-22). The Unreleased player / developer work logs were condensed into 0.37.5 (net delta: superseded clean tag words, orgasm_male/female filter modes and in-cycle intent fixes not changelogged). Topics: Intent pulldown, Clean, Prepare, Last stage, Animation filter, Scene Creator and Description Editor, Mini-game strategies, Stages, Victim scenes, Locked actors, Bug Fixes; Build in CHANGELOG.md only. No topic marked untested: the maintainer verified the checkpoint 20-22 matrix in game; some smaller rows (non-sexual stage stepping, cuddle stage timer, Control Panel lock, one-orgasm strategy defaults) had no explicit in-game report. papyrus.md gained clean / prepare, per-animation intent, last-stage lines and force-unlock lines. WebUI.cpp onDebugLog bridge kept (used by ssStartRandom). Omit: extern/ (untracked clones), checkpoints/.</note>

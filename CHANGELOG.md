@@ -1,19 +1,8 @@
 # Changelog
 
-## Unreleased — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
+## [0.37.7](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.7) — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
 
-### Denied DOM slave melt no longer shows on the HUD
-- DOM rolls its own orgasm (e.g. on SexLab's `OrgasmStart` when the partner orgasms) and ignores the deny. The narration already dropped such a melt, but the HUD still flashed, counted the orgasm and reset enjoyment. `Handler_DOM.DOMSlave_Orgasmed` now drops a denied melt before `NoteExternalOrgasm` (new `Scene.IsOrgasmDenied`), and the DOM step label reads `orgasm denied` instead of `just orgasmed` while the deny holds.
-
-### SexLab P+ either-sex positions in AnimDB
-- P+ `GetPositionSexA` is a mask of the sexes a position allows. `PPlus.PositionGenders` folded Male|Female and Female|Futa into male and CrtMale|CrtFemale into male creature, so gender-matched queries dropped most solo and female-creature rows (player log: 1578 rows, solo `gender_match` 0–2 results, `fc` 26 vs `mc` 125). Female|Futa now maps to female. The new `PPlus.PositionAnySex` fills a new AnimDB row field `pos_any_sex` (column added by `MigrateSchema`, `_pos_any_sex` in row JSON). `PosGenderFits`, `SlotsOf`, `SeatForMatrix` and `OrgasmFits` treat those positions as either gender (human vs creature only). The WebUI seating (`scOrderForAnim` fills them last, `scMatrixOrder`) does the same, and the AnimDB row gender column shows `*` / `C*`. `SlsbLoader` has the same mapping.
-- `AnimDb_PushRow` native gained a trailing `int[] pos_any_sex` (1.6x walk passes None). Rows built before this need **Rebuild AnimDB**; a non-forced resync also refreshes them, because `pos_any_sex` is part of the unchanged-row check.
-- Untested on SexLab P+ in game.
-
-### Cum on body descriptions toggle
-- New dashboard bool **Add cum on body descriptions to prompt** (`sexlab.prompt.cum_on_body`, Prompt, **default off**). `0416_sexlab_cum.prompt` now also gates on the new C++ decorator `sexlab_cum_in_prompt` (`Config.cpp` `RegisterDecorators`). Behaviour change: the warm / drying cum bio lines are hidden until this is turned on. Cum tracking, expiry (`sexlab.cum.duration_hours`), the orgasm narration cum clause and Clean Cum (action and TargetMenu) are unchanged.
-
-### Options toggle (Num /), start (Num \*), auto play on Num 0
+### Options key and hotkeys
 - **HUD aid row (2026-11-27):** *aid* (Num Enter) moved to the bottom row beside *ask* (Num .), since they mirror each other: `Num 0 | Num . | Num Enter`. The row above is now deny / end / free camera.
 - **No decision = obey (2026-11-27):** with no SkyrimNet decision (SkyrimNet off, no decisions provider, strategy decisions off, a failed request), an asked / ordered / punished NPC now switches to the requested strategy (asks used to do nothing; a punishment picked the order key or Focused, ignoring the punished-for request). It is narrated "agrees to …". A Diary of Mine slave rolls DOM obedience instead, now also for asks and plain punishments, and obeys more often the firmer the request: ask strength 1.0, order 0.75, punishment 0.5 (`Effect_DomOrderRoll` gained a `strength` arg; `Handler_DOM.RollOrder` passes it to `WillObey`).
 - **Join an NPC scene (2026-11-27):** Num 0 at an NPC-only scene is now called joining. The HUD reads "with *npc*" and *leave* (was "as *npc*" / *release*), and the dashboard key is **Auto play / join key**. Narration names the player: arouse / calm presses now reach the silence-nudge summary ("Bob focused on Nina's pleasure"; before, they were dropped), speed reads "Bob has Nina pick up the pace", end reads "Bob stops …" (both named the NPC), and AnimEngine deny / allow names the player.
@@ -25,23 +14,34 @@
 - A key bound to Num = now works on keypads that have a real **=** key (USB / Mac keypads). DirectInput reports that key as scancode 0x59, not `DIK_NUMPADEQUALS` 0x8D, so nothing fired: no take control, no HUD. `KeyHandler` (`WebUI.cpp` `KeyCode`) now reads 0x59 as 0x8D for every binding. With the WebUI closed, it also logs `KeyHandler: key dx=… has no binding` once per unbound key, so a key that does nothing shows its code in the log.
 - `StrategyDecision::RequestLastStage` returns -1 (was 0, stop) on every failure. The options list then highlights its first non-stop line; the last-stage list still maps it to stop.
 
-### Prepare list
-- After a prepare the player sees the full last-stage list; only the NPC is limited. `LastStage_BuildLines` no longer returns early: it builds the cast's normal lines, then `LastStage_PrepareAi` (was `LastStage_PrepareLines`) sets `list_ai` to stop + the prepare's vaginal (and anal for a cock) keys, appending a prepare line the full list left out (anatomy, creature pair). The `LastStage_AiLimited` pass is still skipped after a prepare. Before, a cock prepare showed the player only End scene / Start vaginal / Start anal.
-
 ### Ask before a scene
 - New dashboard select `sexlab.start.ask_player` (Animation Selection): `always` (default), `never for rape`, `never`. `Scene_Creator.SkipAskPlayer` gates `YesNoDialog` in `SelectAnimations`; `never for rape` skips when `num_victims > 0`. A skip acts like Yes: `TryOpenSceneCreatorMenu` when `PlayerSelectorOn(num_victims)`, else `BUTTON_YES_RANDOM` (AnimDB by tags / SexLab picks).
 - Only the Scene Creator's Start starts a scene: `ContinueAfterSceneCreator` releases on any other `_action` (Escape `cancel`, `close`), asked or not.
+
+### Animation Selector setting
+- `sexlab.tags.player` (bool) is replaced by select `sexlab.tags.player_mode`: `always` (default), `never for rape`, `never`. Global `Scene_Creator.PlayerSelectorOn(victims)` replaces every Papyrus read (`ContinueAfterYesNo`, `SelectAnimations`, `SelectAnimationsDialog`, `Scene.LastStage_SelectorOn`, `Menu.Open_WebUI_Target`, MCM). C++ `ArmSceneSelector` arms Open for anything but `never`; `SelectAnimations` drops `force_open_selector` to random when `never for rape` meets `num_victims > 0`. Unset falls back to the old bool (true = always, false = never).
 
 ### Femdom first
 - Every aggressor female and every victim male (was: every aggressor female, any victim): the Scene Creator adds `femdom` (`scApplyFemdomDefault`). `scDropFemdomIfEmpty` drops it when the first query after the add is empty (`femdomProbe`); `femdomNoMatch` keeps it out until the cast stops wanting it.
 - Default pick with no selector: `Scene_Creator.TryFemdomFirst` (`WantsFemdom`, `CastGender` 1 / 0) queries the full tags plus `femdom` first, in `ResolveAnimationsFromTags` and the `SelectAnimations` tag fallback. A hit keeps the tag; no match drops it and the pick goes on as before.
 
-### Assault action descriptions
+### DOM slaves
+- DOM rolls its own orgasm (e.g. on SexLab's `OrgasmStart` when the partner orgasms) and ignores the deny. The narration already dropped such a melt, but the HUD still flashed, counted the orgasm and reset enjoyment. `Handler_DOM.DOMSlave_Orgasmed` now drops a denied melt before `NoteExternalOrgasm` (new `Scene.IsOrgasmDenied`), and the DOM step label reads `orgasm denied` instead of `just orgasmed` while the deny holds.
+- DOM slaves can orgasm in SexLab again when DOM's own act flags are stuck off. New `Handler_DOM.SyncSceneActs` (stub in `Handler_DOM_Interface`), called from `Scene.Engine_SetSkills` per DOM slave at scene start and on each animation change: it clears `DOM_Mind.SetOStimDriven(false)` and ORs the scene's vaginal / anal / oral acts into DOM's `had*Sex` flags. `StepRoll` traces its `cannot orgasm` / `no act base` exits.
+
+### Prepare list
+- After a prepare the player sees the full last-stage list; only the NPC is limited. `LastStage_BuildLines` no longer returns early: it builds the cast's normal lines, then `LastStage_PrepareAi` (was `LastStage_PrepareLines`) sets `list_ai` to stop + the prepare's vaginal (and anal for a cock) keys, appending a prepare line the full list left out (anatomy, creature pair). The `LastStage_AiLimited` pass is still skipped after a prepare. Before, a cock prepare showed the player only End scene / Start vaginal / Start anal.
+
+### Cum on body descriptions toggle
+- New dashboard bool **Add cum on body descriptions to prompt** (`sexlab.prompt.cum_on_body`, Prompt, **default off**). `0416_sexlab_cum.prompt` now also gates on the new C++ decorator `sexlab_cum_in_prompt` (`Config.cpp` `RegisterDecorators`). Behaviour change: the warm / drying cum bio lines are hidden until this is turned on. Cum tracking, expiry (`sexlab.cum.duration_hours`), the orgasm narration cum clause and Clean Cum (action and TargetMenu) are unchanged.
+
+### Who is the victim
 - The 10 speaker-victim / target-victim actions (`SexLab_Sexual_Assault_*`, `SexLab_Punish_Rape_Target[_By_Target]`, `SexLab_Punish_Spanking[_Victim_Nude]_*`, `SexLab_Punish_Whipping_Oral_*`) name the victim and the attacker in `description`. Before, "sexual assault on [speaker]" made the LLM pick `SexLab_Sexual_Assault_Speaker` for an attacking speaker, so the attacker became the victim. Names, labels and functions are unchanged.
 - `0550_sexlab_narration.prompt`: on a `direct_narration` with embedded actions offered and the speaker in no live thread, add a line saying a narrated sex act or assault involving the speaker starts only from their ACTION line, even as the victim. The base prompt asks for an ACTION only when the speaker "agrees to, starts or does" it, so a narrated rape of the speaker started nothing.
 
-### Animation Selector setting
-- `sexlab.tags.player` (bool) is replaced by select `sexlab.tags.player_mode`: `always` (default), `never for rape`, `never`. Global `Scene_Creator.PlayerSelectorOn(victims)` replaces every Papyrus read (`ContinueAfterYesNo`, `SelectAnimations`, `SelectAnimationsDialog`, `Scene.LastStage_SelectorOn`, `Menu.Open_WebUI_Target`, MCM). C++ `ArmSceneSelector` arms Open for anything but `never`; `SelectAnimations` drops `force_open_selector` to random when `never for rape` meets `num_victims > 0`. Unset falls back to the old bool (true = always, false = never).
+### SexLab P+ missing animations (untested)
+- P+ `GetPositionSexA` is a mask of the sexes a position allows. `PPlus.PositionGenders` folded Male|Female and Female|Futa into male and CrtMale|CrtFemale into male creature, so gender-matched queries dropped most solo and female-creature rows (player log: 1578 rows, solo `gender_match` 0–2 results, `fc` 26 vs `mc` 125). Female|Futa now maps to female. The new `PPlus.PositionAnySex` fills a new AnimDB row field `pos_any_sex` (column added by `MigrateSchema`, `_pos_any_sex` in row JSON). `PosGenderFits`, `SlotsOf`, `SeatForMatrix` and `OrgasmFits` treat those positions as either gender (human vs creature only). The WebUI seating (`scOrderForAnim` fills them last, `scMatrixOrder`) does the same, and the AnimDB row gender column shows `*` / `C*`. `SlsbLoader` has the same mapping.
+- `AnimDb_PushRow` native gained a trailing `int[] pos_any_sex` (1.6x walk passes None). Rows built before this need **Rebuild AnimDB**; a non-forced resync also refreshes them, because `pos_any_sex` is part of the unchanged-row check.
 
 ## [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6) — since [0.37.5](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.5)
 

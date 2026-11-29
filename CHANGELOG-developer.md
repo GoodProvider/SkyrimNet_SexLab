@@ -1,6 +1,36 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.7
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
+
+## 0.37.7
+
+### Options key and hotkeys
+- Mid-scene options list (`Scene.Options_Request` / `Options_Close`, `last_stage.prompt` `mid_scene`, `LastStage_SetMid` / `LastStage_MidToLast`) on `sexlab.hud.key_options` (Num /, toggle) and a list-only start key `sexlab.hud.key_start` (Num \*). Auto play / join is `sexlab.hud.key_auto_play` (Num 0, replaces `key_take_control`); `KeyCode` maps DX 0x59 to Num =.
+- No SkyrimNet decision now means the NPC obeys the ask / order / punishment; a DOM slave rolls `WillObey` with a strength (ask 1.0, order 0.75, punishment 0.5).
+
+### Ask before a scene
+- New select `sexlab.start.ask_player` (`always` / `never for rape` / `never`), gated by `Scene_Creator.SkipAskPlayer`; only Scene Creator Start starts a scene.
+
+### Animation Selector setting
+- Select `sexlab.tags.player_mode` replaces bool `sexlab.tags.player`; read through `Scene_Creator.PlayerSelectorOn(victims)`.
+
+### Femdom first
+- `femdom` is added for every-female-aggressor / every-male-victim casts (`scApplyFemdomDefault`, `Scene_Creator.TryFemdomFirst`) and dropped when the first query is empty.
+
+### DOM slaves
+- A denied slave's DOM melt is dropped before `NoteExternalOrgasm` (`Scene.IsOrgasmDenied`, `Handler_DOM.DOMSlave_Orgasmed`); the step label reads `orgasm denied`. New `Handler_DOM.SyncSceneActs` clears DOM's OStim-driven flag and syncs scene acts into `had*Sex`.
+
+### Prepare list
+- `LastStage_BuildLines` builds the full list after a prepare; `LastStage_PrepareAi` limits only `list_ai`.
+
+### Cum on body descriptions toggle
+- New bool `sexlab.prompt.cum_on_body` (default off) gates `0416_sexlab_cum.prompt` through decorator `sexlab_cum_in_prompt`.
+
+### Who is the victim
+- The 10 assault / punish-victim action descriptions name victim and attacker; `0550_sexlab_narration.prompt` asks for the ACTION line on a narrated act involving the speaker.
+
+### SexLab P+ missing animations (untested)
+- New AnimDB field `pos_any_sex` (`PPlus.PositionAnySex`, `AnimDb_PushRow` trailing `int[]`) treats either-sex positions as any gender in matching and seating; Rebuild AnimDB once.
 
 ## 0.37.6
 

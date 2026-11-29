@@ -1,4 +1,4 @@
-VERSION=0.37.6
+VERSION=0.37.7
 NAME=SkyrimNet SexLab
 
 RELEASE_FILE=versions/SkyrimNet_SexLab ${VERSION}.7z
