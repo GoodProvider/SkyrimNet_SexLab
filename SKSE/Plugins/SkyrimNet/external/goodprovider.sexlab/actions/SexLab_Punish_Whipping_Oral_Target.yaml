@@ -28,3 +28,14 @@ parameterMapping:
   - type: static 
     name: setting_name
     value: punish_whipping_oral
+# Off when Injury Engine is loaded (its GLOB injury_engine_installed = 1): its TortureBegins actions whip instead.
+# A missing global does not read as 1, so without Injury Engine this action stays on.
+eligibilityRules:
+  - conditions:
+      - decoratorName: get_global_value
+        arguments:
+          - injury_engine_installed
+        comparisonOperator: "!="
+        expectedValue: 1
+    logicalOperator: AND
+    required: true

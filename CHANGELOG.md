@@ -2,6 +2,9 @@
 
 ## [0.37.7](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.7) — since [0.37.6](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.6)
 
+### Injury Engine
+- **Whip actions off with Injury Engine (2026-11-28):** `SexLab_Punish_Whipping_Oral_Target` ("Whip") and `SexLab_Punish_Whipping_Oral_Speaker` ("Whip (by target)") gain the eligibility rule `get_global_value injury_engine_installed != 1`. Injury_Engine.esp's GLOB `injury_engine_installed` (0x82B) is a constant 1, so with Injury Engine loaded NPCs torture through its `TortureBegins` actions instead; without it the global is missing and the actions stay on.
+
 ### Bondage panel
 - **Plugs listed (2026-11-28):** Plug Vaginal / Plug Anal now list soul gem, inflatable and the other standard plugs from every DD mod, and Piercing Vaginal lists its devices. A worn plug now shows as equipped. Before, only the Pears of Anguish showed. The catalog skipped every device without DD's `zad_Lockable` keyword, and plugs and piercings don't have it because the belt holds them in (`BondageCatalog.cpp` `GroupsFromDatabase` / `GroupsFromArmorScan`). The `GetDatabase` log line now also gives a per-group count.
 
