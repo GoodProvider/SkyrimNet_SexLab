@@ -47,6 +47,10 @@ namespace AnimationDB
         nlohmann::json transitions = nlohmann::json::object();
         std::vector<std::string> file_tags; // SNSL animation-level tags (not SexLab registry tags)
         std::string creator;
+        /// Second anidata filename stem LoadAnimJson tries after <registry>.json. SexLab P+ SLSB rows: the SLAL
+        /// animation id taken from the first event (B_B_Amazon_A1_S1 → B_B_Amazon), so the shipped
+        /// <SLAL id>.json files match the scene. Empty for SexLab 1.6x rows (their registry is the SLAL id).
+        std::string anim_file;
         std::int64_t sync_gen = 0;
     };
 

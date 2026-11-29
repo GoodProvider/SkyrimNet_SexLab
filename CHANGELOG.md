@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.37.9](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9) — since [0.37.8](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.8)
+
+### SexLab P+ (untested)
+- **Descriptions for SLSB scenes (2026-11-29):** on SexLab P+ with an SLSB-converted SLAL pack (e.g. the Billyy SLSB patch), every scene showed up but none had a description; classic SexLab had them. Shipped anidata is named `<SLAL id>.json` (`B_B_Amazon.json`), while a P+ SLSB row's registry is the scene NanoID and its name the display name, so `LoadAnimJson` matched neither. `SlsbLoader` now sets `_anim_file` to the SLAL id from the scene's first event (SLSB keeps SLAL event names `<id>_A<n>_S<n>`, so `B_B_Amazon_A1_S1` → `B_B_Amazon`), stored in the new AnimDB `anim_file` column; `LoadAnimJson` tries `<registry>` → `<anim_file>` → `<name>`. The source stamp `@slsb_anim_file` forces one SLSB reparse, and rows stored before the column existed reload their anidata once. The Papyrus P+ walk (C++ SLSB registry off) still sets no `_anim_file`.
+
+### Docs
+- `docs/authors/animations.md` (anidata file naming for P+ scenes) and `docs/developers/sexlab-pplus.md` (the `<anim_file>.json` lookup) cover the SLAL id fallback.
+
 ## [0.37.8](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.8) — since [0.37.7](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.7)
 
 ### DOM slaves

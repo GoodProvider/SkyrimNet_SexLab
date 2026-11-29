@@ -12,6 +12,8 @@ Orgasm narration when a stage climaxes: [../reference/orgasm-narration.md](../re
 | `SKSE/Plugins/SkyrimNet_SexLab/animations/(author)/` | Shared packs |
 | `animations/GoodProvider/` | Example pack |
 
+Files are named `<SLAL animation id>.json` (e.g. `B_B_Amazon.json`). SexLab P+ scenes (C++ SLSB registry) find the same files: their SLAL id comes from the first stage event. The in-game editor still saves P+ edits as `_local_/<scene id>.json`, which wins.
+
 ## SexLab P+ playing set
 
 Empty tags: skip `GetAnimationsByTags` so SexLab picks. Tagged matches: `PickOneAnimation` keeps one random anim (P+ `GetPlayingScenes` hops otherwise). `Scene.StageStart` ends the thread after 120s real-time. Papyrus: [../developers/papyrus.md](../developers/papyrus.md).

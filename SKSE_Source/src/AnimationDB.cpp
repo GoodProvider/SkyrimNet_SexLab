@@ -280,7 +280,8 @@ CREATE TABLE IF NOT EXISTS animations (
   transitions TEXT,
   file_tags TEXT,
   creator TEXT,
-  pos_any_sex TEXT
+  pos_any_sex TEXT,
+  anim_file TEXT
 );
 CREATE TABLE IF NOT EXISTS animation_tags (
   registry TEXT,
@@ -335,6 +336,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             if (!EnsureColumn("animations", "creator", "TEXT"))
                 return false;
             if (!EnsureColumn("animations", "pos_any_sex", "TEXT"))
+                return false;
+            if (!EnsureColumn("animations", "anim_file", "TEXT"))
                 return false;
             return true;
         }
@@ -516,7 +519,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 "SELECT registry,name,enabled,source,position_count,stage_count,males,females,"
                 "male_creatures,female_creatures,has_creature,race_type,pos_genders,pos_race_keys,"
                 "tags,pos_no_orgasm,pos_speaking_modifiers,stage_descriptions,stage_has_description,sync_gen,"
-                "pos_clothed,stage_speaking,stage_clothed,stage_tags,transitions,file_tags,creator,pos_any_sex "
+                "pos_clothed,stage_speaking,stage_clothed,stage_tags,transitions,file_tags,creator,pos_any_sex,anim_file "
                 "FROM animations";
             if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) != SQLITE_OK)
                 return;
@@ -578,6 +581,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                     row.pos_any_sex = JsonToVecInt(nlohmann::json::parse(col(27).empty() ? "[]" : col(27)));
                 } catch (...) {
                 }
+                row.anim_file = col(28);
                 g_rows[row.registry] = std::move(row);
             }
             sqlite3_finalize(stmt);
@@ -626,8 +630,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 "INSERT INTO animations(registry,name,enabled,source,position_count,stage_count,males,females,"
                 "male_creatures,female_creatures,has_creature,race_type,pos_genders,pos_race_keys,tags,"
                 "pos_no_orgasm,pos_speaking_modifiers,stage_descriptions,stage_has_description,sync_gen,"
-                "pos_clothed,stage_speaking,stage_clothed,stage_tags,transitions,file_tags,creator,pos_any_sex) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                "pos_clothed,stage_speaking,stage_clothed,stage_tags,transitions,file_tags,creator,pos_any_sex,anim_file) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(registry) DO UPDATE SET "
                 "name=excluded.name,enabled=excluded.enabled,source=excluded.source,"
                 "position_count=excluded.position_count,stage_count=excluded.stage_count,"
@@ -641,7 +645,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 "pos_clothed=excluded.pos_clothed,stage_speaking=excluded.stage_speaking,"
                 "stage_clothed=excluded.stage_clothed,stage_tags=excluded.stage_tags,"
                 "transitions=excluded.transitions,file_tags=excluded.file_tags,creator=excluded.creator,"
-                "pos_any_sex=excluded.pos_any_sex";
+                "pos_any_sex=excluded.pos_any_sex,anim_file=excluded.anim_file";
             if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
                 ++g_sync_upsert_failures;
                 webui_log::warn("AnimationDB: upsert prepare failed for '{}': {}", row.registry,
@@ -685,6 +689,7 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             bind_text(JsonDump(VecStrToJson(row.file_tags)));
             bind_text(row.creator);
             bind_text(JsonDump(VecIntToJson(row.pos_any_sex)));
+            bind_text(row.anim_file);
             if (sqlite3_step(stmt) != SQLITE_DONE) {
                 ++g_sync_upsert_failures;
                 webui_log::warn("AnimationDB: upsert failed for '{}': {}", row.registry, sqlite3_errmsg(g_db));
@@ -966,11 +971,16 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                 return;
 
             auto packs = AnimPackDirs(root);
-            // Prefer <registry>.json; else fall back to <display name>.json with warning.
+            // Prefer <registry>.json; then <anim_file>.json (P+ SLSB scene → its SLAL id, the name shipped packs
+            // use); else fall back to <display name>.json with warning.
             std::optional<std::filesystem::path> path;
             std::string used_fname;
             if (!registry.empty()) {
                 used_fname = registry + ".json";
+                path = ResolveAnimFilePath(packs, used_fname, registry);
+            }
+            if (!path && !row.anim_file.empty() && row.anim_file != registry) {
+                used_fname = row.anim_file + ".json";
                 path = ResolveAnimFilePath(packs, used_fname, registry);
             }
             if (!path && !display_name.empty()) {
@@ -2477,6 +2487,9 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             row.name = anim["_name"].get<std::string>();
         else if (anim.contains("name") && anim["name"].is_string())
             row.name = anim["name"].get<std::string>();
+        // Keeps its case: it is a filename stem (SlsbLoader: SLAL id from the scene's first event).
+        if (anim.contains("_anim_file") && anim["_anim_file"].is_string())
+            row.anim_file = anim["_anim_file"].get<std::string>();
 
         row.enabled = get_int("_enabled", get_int("enabled", 1));
         row.source = get_int("_source", get_int("source", 0));
@@ -2527,7 +2540,9 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
             auto it = g_rows.find(row.registry);
             if (it != g_rows.end()) {
                 // still touch sync_gen
+                // anim_file: rows stored before it existed reload their anidata once.
                 bool same = it->second.source == row.source && it->second.name == row.name &&
+                            it->second.anim_file == row.anim_file &&
                             it->second.tags == row.tags &&
                             it->second.pos_genders == row.pos_genders &&
                             it->second.pos_any_sex == row.pos_any_sex &&

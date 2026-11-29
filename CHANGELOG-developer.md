@@ -1,6 +1,14 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.8
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
+
+## 0.37.9
+
+### SexLab P+ (untested)
+- `SlsbLoader` sets `_anim_file` to the SLAL id from a scene's first event (`B_B_Amazon_A1_S1` → `B_B_Amazon`), stored in the new AnimDB `anim_file` column; `LoadAnimJson` tries `<registry>` → `<anim_file>` → `<name>`, so shipped `<SLAL id>.json` anidata now describes P+ SLSB scenes. Stamp `@slsb_anim_file` forces one reparse.
+
+### Docs
+- `docs/authors/animations.md` and `docs/developers/sexlab-pplus.md` cover the SLAL id anidata fallback.
 
 ## 0.37.8
 

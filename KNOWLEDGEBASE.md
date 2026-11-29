@@ -1,5 +1,14 @@
 # Knowledgebase
 
+## P+ scenes got none of the shipped descriptions (2026-11-29, built, untested in game)
+
+Record: [checkpoints/2026-11-29-p-no-descriptions/01-checkpoint.md](checkpoints/2026-11-29-p-no-descriptions/01-checkpoint.md).
+
+- **Symptom:** On SexLab P+ with the Billyy SLSB patch, every Billyy animation showed up but none had a description. Classic SexLab had them.
+- **Cause:** shipped anidata is named `<SLAL id>.json` (`B_B_Amazon.json`). A P+ SLSB row's registry is the scene NanoID (`qszry3ii`) and its name is the display name (`Billyy Amazon`), so `LoadAnimJson` matched neither.
+- **Rule:** P+ scene ids ≠ SLAL ids. SLSB keeps the SLAL event names `<id>_A<n>_S<n>` (the `prefix_hash` is separate), so the SLAL id is the first event without that suffix. All 819 Billyy scenes map 1:1.
+- **Fix:** `SlsbLoader` sets `_anim_file`; `AnimRow::anim_file` is stored in the `anim_file` column; `LoadAnimJson` tries `<registry>` → `<anim_file>` → `<name>`. The stamp key `@slsb_anim_file` forces one reparse, and the `same` check in `PushAnim` reloads rows stored before the column existed. The Papyrus P+ walk (SLSB registry off) still has no alias.
+
 ## Denied DOM melt flashed the HUD (2026-11-28, built, untested in game)
 
 Record: [checkpoints/2026-11-28-denied-orgasm-hud/01-checkpoint.md](checkpoints/2026-11-28-denied-orgasm-hud/01-checkpoint.md).

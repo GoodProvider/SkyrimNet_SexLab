@@ -7,6 +7,7 @@
 #include "WebUI_Log.h"
 
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <fstream>
 #include <mutex>
@@ -92,6 +93,28 @@ namespace SlsbLoader
             return std::string(head + 9, head + 9 + std::min<std::streamsize>(len, got - 9));
         }
 
+        /// SLAL animation id from an SLSB event: the SLSB conversion keeps the SLAL event names, which SLAL builds as
+        /// <id>_A<position>_S<stage> (B_B_Amazon_A1_S1 → B_B_Amazon). Empty when the event has no such suffix.
+        std::string SlalIdFromEvent(const std::string& ev)
+        {
+            std::size_t i = ev.size();
+            auto digits = [&]() {
+                const std::size_t end = i;
+                while (i > 0 && std::isdigit(static_cast<unsigned char>(ev[i - 1])))
+                    --i;
+                return i < end;
+            };
+            auto letter = [&](char c) {
+                if (i == 0 || std::toupper(static_cast<unsigned char>(ev[i - 1])) != c)
+                    return false;
+                --i;
+                return true;
+            };
+            if (!digits() || !letter('S') || !letter('_') || !digits() || !letter('A') || !letter('_') || i == 0)
+                return {};
+            return ev.substr(0, i);
+        }
+
         struct Stats
         {
             int packs = 0, scenes = 0, stages = 0, branching = 0, missing_fnis = 0, missing_hkx = 0, duplicates = 0;
@@ -157,6 +180,13 @@ namespace SlsbLoader
             row["_registry"] = sid;
             row["_case"] = 1;
             row["_name"] = StrOr(sc, "name");
+            // Shipped anidata is named by SLAL id; the registry here is the scene's NanoID.
+            if (!poss.empty() && poss[0].contains("event") && poss[0]["event"].is_array() && !poss[0]["event"].empty() &&
+                poss[0]["event"][0].is_string()) {
+                const std::string slal_id = SlalIdFromEvent(poss[0]["event"][0].get<std::string>());
+                if (!slal_id.empty())
+                    row["_anim_file"] = slal_id;
+            }
             row["_position_count"] = pos_count;
             row["_stage_count"] = static_cast<int>(stages.size());
             row["_males"] = counts[0];
@@ -308,6 +338,8 @@ namespace SlsbLoader
         stamp_all(slr_files);
         stamp_all(lists);
         stamps[AnimationDB::kPlaybackFormatStampKey] = std::to_string(AnimationDB::kPlaybackFormat);
+        // Rows gained _anim_file (SLAL id anidata lookup): a DB stored before it reparses once.
+        stamps["@slsb_anim_file"] = "1";
         constexpr int kSource = AnimationDB::kSourceSlsb;
         if (!force && AnimationDB::PlaybackRowCount(kSource) > 0 && stamps == AnimationDB::GetSourceStamps(kSource)) {
             const auto s = std::format("unchanged ({} packs, {} FNIS lists), skipped reparse", packs.size(), lists.size());

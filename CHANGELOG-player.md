@@ -1,6 +1,11 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.8
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
+
+## 0.37.9
+
+### SexLab P+ (untested)
+- Fixed: on P+, SLSB-converted packs (e.g. Billyy) had no scene descriptions; they now use ours
 
 ## 0.37.8
 
