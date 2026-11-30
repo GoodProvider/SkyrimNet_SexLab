@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.37.10](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10) — since [0.37.9](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9)
+
+### Animations (untested)
+- **Descriptions from OStimNet (2026-11-29):** new pack `animations/OStimNet/`: 340 anidata 3.0 files named `<SLAL id>.json`, generated from OStimNet's per-scene descriptions for the Billyy, Leito, Anubs and Nibbles SLAL animations (credit: the OStimNet authors). OStim ports play the SLAL HKX, so each OStim scene is matched to its SLAL stage and actor by the HKX bytes. Hand-authored packs win, except v1-style files (a stage with an empty description or no `{{…}}` placeholder) that OStimNet covers in full; those are replaced, keeping their `clothed`, `orgasm_expected`, `speaking_modifiers`, `tags` and `transitions`. Untested: the in-game stage-editor check on the generated ids.
+- **GoodProvider anidata (2026-11-29):** new and updated files (e.g. `b_b_4pgang7`, `b_b_cg2squatt2`, `b_billyy_alchemyworkbenchfuck`, `werewolfmissionary`, `zynlesbian`). Conflict fixes for descriptions that never reached the AnimDB: `4uDIK Cowgirl.json` had case-conflicting `Stage n` / `stage n` keys; a description-less `Ace SittingApproach.json` beat `ace_sittingapproach.json`; the Yamaha `B_B_SpoonA.json` beat the GoodProvider one (removed; its `orgasm_expected` moved over); `Billyy Armbinder Rev Cowgirl.json` had no `version`.
+
+### WebUI
+- **Animator table (2026-11-29):** Settings › Animation database shows `Animator | Described | Total` per animator, ending in a Total row. The animator is the first word of the animation name (case-folded; one-animation groups fold into Other); described means any stage has a description (`AnimationDB::RowHasAnyDescription`, same as the Scene Creator `described` filter); disabled rows count. `AnimationDB::AnimatorCounts()`, `cfg.animators` in `InvokeConfigureSettingsPanel`, `renderAnimatorTable()`. In game: 573 described of 1614.
+
+### Build
+- `tools/ostimnet_to_anidata.py` (stdlib only) regenerates the OStimNet pack; see [docs/developers/ostimnet-anidata.md](docs/developers/ostimnet-anidata.md). Cache in `tools/.cache/` (gitignored); top-level `animations/` (raw pack input) is now ignored.
+
 ## [0.37.9](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9) — since [0.37.8](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.8)
 
 ### SexLab P+ (untested)

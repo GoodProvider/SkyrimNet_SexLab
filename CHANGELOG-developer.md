@@ -1,6 +1,18 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
+
+## 0.37.10
+
+### Animations (untested)
+- New `animations/OStimNet/` pack: 340 `<SLAL id>.json` files from OStimNet scene descriptions (Billyy, Leito, Anubs, Nibbles), matched by HKX bytes; hand-authored packs win except fully covered v1-style files.
+- GoodProvider anidata updates; fixed `4uDIK Cowgirl` case-conflicting keys, `Ace SittingApproach` / `ace_sittingapproach` and Yamaha / GoodProvider `B_B_SpoonA` conflicts, missing `version`.
+
+### WebUI
+- Settings › Animation database: `Animator | Described | Total` table (`AnimationDB::AnimatorCounts`, `cfg.animators`).
+
+### Build
+- `tools/ostimnet_to_anidata.py` regenerates the OStimNet pack ([docs/developers/ostimnet-anidata.md](docs/developers/ostimnet-anidata.md)).
 
 ## 0.37.9
 

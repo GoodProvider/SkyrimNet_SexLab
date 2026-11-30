@@ -1,6 +1,15 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
+
+## 0.37.10
+
+### Animations (untested)
+- New: stage descriptions from OStimNet for Billyy, Leito, Anubs and Nibbles SLAL animations
+- Fixed: a few GoodProvider descriptions were lost to duplicate files; more animations described
+
+### WebUI
+- Settings: a table shows how many animations each animator has, and how many have descriptions
 
 ## 0.37.9
 

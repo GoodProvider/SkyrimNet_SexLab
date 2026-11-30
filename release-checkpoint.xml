@@ -13,9 +13,9 @@
     <summary>Bridge mod between SkyrimNet (LLM) and SexLab Framework.</summary>
     <repository_root>c:\Skyrim\dev\mods\SkyrimNet_SexLab</repository_root>
     <updated>2026-11-29</updated>
-    <base_tag>0.37.8</base_tag>
-    <next_version>0.37.9</next_version>
-    <version_status>Makefile VERSION 0.37.9 (2026-11-29); info.json and FOMOD info.xml / ModuleConfig.xml written by make release; latest git tag 0.37.7; 0.37.8 (release commit cdffd6dc) and 0.37.9 not tagged</version_status>
+    <base_tag>0.37.9</base_tag>
+    <next_version>0.37.10</next_version>
+    <version_status>Makefile VERSION 0.37.10 (2026-11-29); info.json and FOMOD info.xml / ModuleConfig.xml written by make release; latest git tag 0.37.9 (7496be14); 0.37.10 not tagged</version_status>
     <related_artifacts>
       <artifact role="release rules (human)">release-guide.md</artifact>
       <artifact role="release skill (agent)">.cursor/skills/release/SKILL.md</artifact>
@@ -54,6 +54,7 @@
     <file>docs/developers/papyrus.md</file>
     <file>docs/developers/webui.md</file>
     <file>docs/developers/sexlab-pplus.md</file>
+    <file>docs/developers/ostimnet-anidata.md</file>
     <file>docs/reference/papyrus-rules.md</file>
     <file>docs/reference/protocol-tokens.md</file>
     <file>docs/reference/json-keys.md</file>
@@ -67,6 +68,7 @@
   </doc_files>
 
   <status>
+    <note>2026-11-29 (latest): 0.37.10 since tagged 0.37.9. Delta: 416b5a6b GoodProvider anidata updates; 65c0394e animations/OStimNet/ (340 files from tools/ostimnet_to_anidata.py, checkpoints/2026-11-29-ostimnet-descriptions 01-02), Settings animator table (AnimationDB::AnimatorCounts, cfg.animators; 573 / 1614 in game, checkpoint 03), GoodProvider conflict fixes (4uDIK Cowgirl keys, Ace SittingApproach, Yamaha B_B_SpoonA removed), OStimNet submodule pointer, .gitignore /animations/. Topics: Animations (untested: stage-editor check on generated ids), WebUI (verified in game), Build (CHANGELOG.md / developer only). Docs (animations.md, webui.md, ostimnet-anidata.md, llms.txt, KNOWLEDGEBASE) already current. Omit: extern/ clones, top-level animations/, checkpoints/.</note>
     <note>2026-11-29 (later): 0.37.9 since 0.37.8 (release commit cdffd6dc, untagged; maintainer asked for 0.37.9, so 0.37.8 treated as shipped). Delta (working tree): SlsbLoader _anim_file (SLAL id from the first SLSB event), AnimDB anim_file column, LoadAnimJson registry → anim_file → name, stamp @slsb_anim_file (checkpoints/2026-11-29-p-no-descriptions 01; KNOWLEDGEBASE entry). DLL rebuilt after the source. Topic: SexLab P+ (untested); Docs in CHANGELOG.md / developer only. animations.md and sexlab-pplus.md already current. Omit: animations/ (Billyy packs), extern/, OStimNet submodule pointer, checkpoints/.</note>
     <note>2026-11-29: 0.37.8 since tagged 0.37.7. Delta: a0d45c1b DOM stages follow DOM (StageFollowPrimary DOM bands, N−1 two passive arousals early, StageHoldCap 0 for a DOM primary) + Handler_DOM.SetSceneExpected act base fallback (APFisting); 042ddde7 BondageCatalog drops the zad_Lockable filter (plugs / vaginal piercings) + new docs/reference/devices.md; a1abafa6 whip actions off with Injury Engine (get_global_value injury_engine_installed). Their CHANGELOG.md bullets had been written into the tagged 0.37.7 sections; moved to 0.37.8 and 0.37.7 restored to the tag text. Topics: DOM slaves, Bondage panel, Injury Engine; Docs in CHANGELOG.md / developer only. Maintainer: all tested. Docs (orgasm-engine.md, devices.md, KNOWLEDGEBASE) already current. Omit: extern/, OStimNet submodule pointer, checkpoints/.</note>
     <note>2026-11-28: 0.37.7 since tagged 0.37.6. Delta: 2b915cb0 ask before scenes (sexlab.start.ask_player), sexlab.tags.player_mode, victim / attacker action descriptions + 0550 narration ACTION line; 0f503637 / bf313a16 / b1737b3d options key (Num /), start key (Num *), auto play / join on Num 0, no-decision obeys (WillObey strength), HUD aid row, cum-on-body toggle (sexlab.prompt.cum_on_body); 4ebc9fec Handler_DOM.SyncSceneActs (DOM act flags stuck off), added to CHANGELOG.md in this pass; 1aa072bb femdom rollback / options poll / HUD lock; 0cb5bedf P+ pos_any_sex (Rebuild AnimDB); 12e22f7f denied DOM melt hidden from HUD (checkpoints/2026-11-28-denied-orgasm-hud 01). Topics: Options key and hotkeys, Ask before a scene, Animation Selector setting, Femdom first, DOM slaves, Prepare list, Cum on body descriptions toggle, Who is the victim, SexLab P+ missing animations (untested). Maintainer: only P+ untested. Docs (hotkeys.md, webui.md, prompts.md, actions.md, overview.md, orgasm-engine.md, orgasm-narration.md) already current. Omit: extern/, OStimNet submodule pointer, checkpoints/.</note>
