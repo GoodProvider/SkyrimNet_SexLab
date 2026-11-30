@@ -2697,6 +2697,10 @@
             <span>Animations in database / in SexLab:</span>
             <span id="settings-anim-counts">?</span>
         </div>
+        <table class="data-table" id="settings-animator-table" style="display:none;width:auto;margin-bottom:8px">
+            <thead><tr><th>Animator</th><th style="text-align:right">Described</th><th style="text-align:right">Total</th></tr></thead>
+            <tbody></tbody>
+        </table>
         <div id="settings-count-warning" style="display:none;font-size:200%;font-weight:bold;color:#ff5555;margin-bottom:8px">
             Animation counts do not match. Reload (rebuild) the animation database.
         </div>
@@ -4555,6 +4559,37 @@
             return null;
         }
 
+        // Settings → Animation database: one row per animator ({animator, described, total}), then a Total row.
+        function renderAnimatorTable(list) {
+            const table = document.getElementById('settings-animator-table');
+            if (!table) return;
+            const body = table.tBodies[0];
+            body.textContent = '';
+            if (!Array.isArray(list) || list.length === 0) {
+                table.style.display = 'none';
+                return;
+            }
+            const addRow = (name, described, total, bold) => {
+                const tr = document.createElement('tr');
+                [name, described, total].forEach((v, i) => {
+                    const td = document.createElement('td');
+                    td.textContent = String(v);
+                    if (i > 0) td.style.textAlign = 'right';
+                    if (bold) td.style.fontWeight = 'bold';
+                    tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            };
+            let described = 0, total = 0;
+            for (const a of list) {
+                addRow(a.animator, a.described, a.total, false);
+                described += a.described || 0;
+                total += a.total || 0;
+            }
+            addRow('Total', described, total, true);
+            table.style.display = '';
+        }
+
         function configureSettingsPanel(cfg) {
             const versionEl = document.getElementById('settings-version');
             const rebuildEl = document.getElementById('settings-last-rebuild');
@@ -4569,6 +4604,7 @@
                 const sl = (cfg.sexlabCount >= 0) ? cfg.sexlabCount : '?';
                 countsEl.textContent = (cfg.animdbCount ?? '?') + ' / ' + sl;
             }
+            renderAnimatorTable(cfg && cfg.animators);
             const mismatch = !!(cfg && cfg.countMismatch);
             const empty = !!(cfg && cfg.dbEmpty);
             if (warnEl) {

@@ -386,6 +386,9 @@ void InvokeConfigureSettingsPanel()
     j["version"] = ReadPluginVersionFromInfoJson();
     j["docsUrl"] = Config::kDocsUrl;
     const int dbCount = static_cast<int>(AnimationDB::TotalCount());
+    j["animators"] = nlohmann::json::array();
+    for (const auto& a : AnimationDB::AnimatorCounts())
+        j["animators"].push_back({ { "animator", a.animator }, { "described", a.described }, { "total", a.total } });
     {
         std::lock_guard lock(g_rebuildTsMutex);
         j["lastRebuild"] = g_lastRebuildTimestamp.empty() ? "never" : g_lastRebuildTimestamp;

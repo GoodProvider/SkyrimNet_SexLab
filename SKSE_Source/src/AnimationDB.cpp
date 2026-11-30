@@ -2729,6 +2729,42 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
         return static_cast<int>(g_rows.size());
     }
 
+    std::vector<AnimatorCount> AnimatorCounts()
+    {
+        std::unordered_map<std::string, AnimatorCount> groups; // key: lowercased first word
+        {
+            std::lock_guard lock(g_mutex);
+            for (const auto& [reg, row] : g_rows) {
+                const std::string& src = row.name.empty() ? reg : row.name;
+                const auto b = src.find_first_not_of(" \t");
+                std::string word = b == std::string::npos ? std::string("(unnamed)")
+                                                          : src.substr(b, src.find_first_of(" \t", b) - b);
+                auto& g = groups[ToLower(word)];
+                if (g.animator.empty())
+                    g.animator = word;
+                ++g.total;
+                if (RowHasAnyDescription(row))
+                    ++g.described;
+            }
+        }
+        std::vector<AnimatorCount> out;
+        AnimatorCount other{ "Other" };
+        for (auto& [_, g] : groups) {
+            if (g.total > 1) {
+                out.push_back(std::move(g));
+            } else {
+                other.total += g.total;
+                other.described += g.described;
+            }
+        }
+        std::sort(out.begin(), out.end(), [](const AnimatorCount& a, const AnimatorCount& b) {
+            return a.total != b.total ? a.total > b.total : ToLower(a.animator) < ToLower(b.animator);
+        });
+        if (other.total > 0)
+            out.push_back(std::move(other));
+        return out;
+    }
+
     // Caller holds g_mutex. Exact key first (SexLab P+ ids keep their case), then the lowercased 1.6x key.
     static std::unordered_map<std::string, AnimRow>::iterator FindRowLocked(const std::string& registry)
     {

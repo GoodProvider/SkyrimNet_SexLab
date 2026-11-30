@@ -11,6 +11,7 @@ Orgasm narration when a stage climaxes: [../reference/orgasm-narration.md](../re
 | `SKSE/Plugins/SkyrimNet_SexLab/animations/_local_/` | Local edits (loaded last, wins) |
 | `SKSE/Plugins/SkyrimNet_SexLab/animations/(author)/` | Shared packs |
 | `animations/GoodProvider/` | Example pack |
+| `animations/OStimNet/` | Generated from OStimNet scene descriptions (credit: the OStimNet authors). Hand-authored packs win; see [../developers/ostimnet-anidata.md](../developers/ostimnet-anidata.md) |
 
 Files are named `<SLAL animation id>.json` (e.g. `B_B_Amazon.json`). SexLab P+ scenes (C++ SLSB registry) find the same files: their SLAL id comes from the first stage event. The in-game editor still saves P+ edits as `_local_/<scene id>.json`, which wins.
 

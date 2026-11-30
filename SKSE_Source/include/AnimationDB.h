@@ -275,6 +275,17 @@ namespace AnimationDB
     int TotalEnabledCount();
     int TotalCount();
 
+    /// One Settings-panel row: animations whose name starts with `animator`, and how many have a description.
+    struct AnimatorCount
+    {
+        std::string animator;
+        int described = 0;
+        int total = 0;
+    };
+    /// Every row (enabled or not) grouped by the first word of AnimRow::name ("Billyy 3p MMF 69" → Billyy), case
+    /// folded. described = RowHasAnyDescription. One-row groups fold into "Other". Sorted by total desc, Other last.
+    std::vector<AnimatorCount> AnimatorCounts();
+
     std::optional<AnimRow> GetByRegistry(const std::string& registry);
     bool IsFavorite(const std::string& registry);
     /// Persists to the favorites table (survives animation resync/rebuild).

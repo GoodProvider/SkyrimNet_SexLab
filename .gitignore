@@ -1,5 +1,5 @@
 __pycache__
-./animations
+/animations/
 versions
 npcs
 fomod/info.xml
@@ -61,3 +61,5 @@ __pycache__/
 
 # Developer-only AnimEngine settings (Sex Graph panel); never committed or shipped.
 SKSE/Plugins/SkyrimNet_SexLab/sex-graph.json
+
+tools/.cache/

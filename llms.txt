@@ -12,6 +12,7 @@
 | Author animations | docs/authors/animations.md |
 | Stage descriptor prototype (Billyy / SLAL → anidata) | descriptor/README.md |
 | Anidata schema 3.0 | docs/developers/anidata-schema.md |
+| OStimNet → anidata converter (tools/ostimnet_to_anidata.py) | docs/developers/ostimnet-anidata.md |
 | Develop Papyrus / ESP | docs/developers/papyrus.md, docs/reference/papyrus-rules.md |
 | Develop WebUI / SKSE | docs/developers/webui.md (ControlPanel modes, target sentinels, foreign `data_table` / `actor_detail` hosts), docs/reference/extension-panels.md |
 | Orgasm / enjoyment / mini-game / Scene HUD / plugin API | docs/developers/orgasm-engine.md |
