@@ -6,6 +6,7 @@ Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
 ### Animations (untested)
 - New: stage descriptions from OStimNet for Billyy, Leito, Anubs and Nibbles SLAL animations
+- Described animations 265 → 573: Billyy 175 → 284, Anubs 3 → 111, Leito 12 → 58, Nibbles 1 → 40
 - Fixed: a few GoodProvider descriptions were lost to duplicate files; more animations described
 
 ### WebUI

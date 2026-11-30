@@ -16,6 +16,21 @@ Adds SkyrimNet (LLM) support to SexLab Framework.
 2. Put `SkyrimNet_SexLab.esp` last; enable narration in SkyrimNet. On 0.25+, plugin `goodprovider.sexlab` should appear under Plugins (External).
 3. If Actions fail: Game Data Explorer → `_sexlab` → Refresh (see [FAQ](docs/players/overview.md)).
 
+## Optional animations
+
+SLAL packs with stage descriptions shipped in this mod (the LLM narrates what each stage shows). Counts are animations
+with at least one described stage, out of the pack's total, with these versions installed (0.37.10).
+
+| Pack | Described | Total |
+|------|---------:|------:|
+| Billyy's SLAL Animations 10.8 | 284 | 761 |
+| Anubs Animation Pack 02.2023 | 111 | 275 |
+| SLAL Animations by Leito v1.6 | 58 | 103 |
+| SLAL NibblesAnims | 40 | 65 |
+
+Anubs, Leito, Nibbles and most of the Billyy descriptions come from [OStimNet](https://github.com/tetherball88/OStimNet)'s
+scene descriptions. Settings › Animation database shows the live count for your load order.
+
 ## Scene keys
 
 These keys work while you control a scene: you are in it, or you joined the crosshair NPC's scene with Num 0 (you stay out of the animation; narration names you). They sit on the numpad and work with NumLock on or off.

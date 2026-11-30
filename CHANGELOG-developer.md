@@ -5,7 +5,7 @@ Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 ## 0.37.10
 
 ### Animations (untested)
-- New `animations/OStimNet/` pack: 340 `<SLAL id>.json` files from OStimNet scene descriptions (Billyy, Leito, Anubs, Nibbles), matched by HKX bytes; hand-authored packs win except fully covered v1-style files.
+- New `animations/OStimNet/` pack: 340 `<SLAL id>.json` files from OStimNet scene descriptions (Billyy, Leito, Anubs, Nibbles), matched by HKX bytes; hand-authored packs win except fully covered v1-style files. Described animations 265 → 573 of 1614 (Billyy 175 → 284, Anubs 3 → 111, Leito 12 → 58, Nibbles 1 → 40).
 - GoodProvider anidata updates; fixed `4uDIK Cowgirl` case-conflicting keys, `Ace SittingApproach` / `ace_sittingapproach` and Yamaha / GoodProvider `B_B_SpoonA` conflicts, missing `version`.
 
 ### WebUI
