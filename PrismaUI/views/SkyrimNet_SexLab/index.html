@@ -1265,8 +1265,8 @@
         .af-ro { color: var(--text-primary); }
         .af-ctl .action-btn { min-height: 0; padding: 1px var(--space-md); }
         .pulldown.af-pulldown-wide.open .pulldown-menu { display: grid; grid-template-columns: repeat(3, auto); }
-        /* Intent pulldown (2026-11-18): a new column every 9 options, filled top to bottom. */
-        .pulldown.intent-pulldown.open .pulldown-menu { display: grid; grid-auto-flow: column; grid-template-rows: repeat(8, auto); grid-auto-columns: max-content; }
+        /* Intent pulldown (2026-11-30): rows = act, columns = actor; scIntentGrid sets each option's grid cell. */
+        .pulldown.intent-pulldown.open .pulldown-menu { display: grid; grid-auto-columns: max-content; }
         .intent-pulldown .pulldown-option { min-height: 0; white-space: nowrap; }
         .af-pulldown-wide .pulldown-option { min-height: 0; padding: var(--space-xs) var(--space-md); }
 
@@ -1833,6 +1833,18 @@
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+        }
+
+        /* Description / tags pulldown: its menu opens over the sticky filter row below. */
+        .anim-table thead tr:first-child th.col-desc {
+            overflow: visible;
+            z-index: 2;
+        }
+
+        .anim-table thead th.col-desc .pulldown {
+            display: inline-block;
+            width: auto;
+            min-width: 7em;
         }
 
         @keyframes panelIn {
@@ -2584,12 +2596,13 @@
                 <table class="data-table anim-table"><thead><tr>
                     <th class="col-fav"></th><th class="col-an"></th><th class="col-cur"></th><th class="col-genders">orgasm</th>
                     <th class="col-mods">modifiers</th><th class="col-name">name</th><th class="col-stages">stages</th><th class="col-freq">freq</th>
-                    <th class="col-desc">description</th>
+                    <th class="col-desc"><div id="sc-desc-col-pulldown">description</div></th>
                 </tr><tr class="anim-filter-row">
                     <th class="col-fav" id="sc-fav-filter"></th><th class="col-an"></th><th class="col-cur"></th>
                     <th class="col-genders"><div id="sc-gender-filter"></div></th><th class="col-mods"></th>
                     <th class="col-name"><input id="sc-anim-name-filter" class="anim-name-filter" type="text" placeholder="filter name" oninput="scOnNameFilterInput(this.value)" /></th>
-                    <th class="col-stages"></th><th class="col-freq"></th><th class="col-desc"></th>
+                    <th class="col-stages"></th><th class="col-freq"></th>
+                    <th class="col-desc"><input id="sc-desc-filter" class="anim-name-filter" type="text" placeholder="filter description" oninput="scOnDescFilterInput(this.value)" /></th>
                 </tr></thead><tbody id="sc-anims-tbody"></tbody></table>
             </div>
         </div>
@@ -2670,12 +2683,13 @@
                 <table class="data-table anim-table"><thead><tr>
                     <th class="col-fav"></th><th class="col-an"></th><th class="col-cur"></th><th class="col-genders">orgasm</th>
                     <th class="col-mods">modifiers</th><th class="col-name">name</th><th class="col-stages">stages</th><th class="col-freq">freq</th>
-                    <th class="col-desc">description</th>
+                    <th class="col-desc"><div id="de-desc-col-pulldown">description</div></th>
                 </tr><tr class="anim-filter-row">
                     <th class="col-fav" id="de-fav-filter"></th><th class="col-an"></th><th class="col-cur"></th>
                     <th class="col-genders"><div id="de-gender-filter"></div></th><th class="col-mods"></th>
                     <th class="col-name"><input id="de-anim-name-filter" class="anim-name-filter" type="text" placeholder="filter name" oninput="scOnNameFilterInput(this.value)" /></th>
-                    <th class="col-stages"></th><th class="col-freq"></th><th class="col-desc"></th>
+                    <th class="col-stages"></th><th class="col-freq"></th>
+                    <th class="col-desc"><input id="de-desc-filter" class="anim-name-filter" type="text" placeholder="filter description" oninput="scOnDescFilterInput(this.value)" /></th>
                 </tr></thead><tbody id="de-anims-tbody"></tbody></table>
             </div>
         </div>
@@ -3570,7 +3584,6 @@
                         DE.scenePick = 'none';
                         DE.bottomTab = 'stages';
                         DE.pendingSwitch = null;
-                        DE.animChanged = false;
                         deApplyBottomTabClass();
                         if (!sceneInfosSeeded) deSetLocked(true);
                     }
@@ -9766,6 +9779,7 @@
             part: BODY_PARTS[0], reason: '' };
         // The values the panel last closed with (punishRemember); null until the first close this session.
         let PUNISH_LAST = null;
+        let PUNISH_CFG = null;      // the last openPunishPanel cfg (reopenPunishPanel)
 
         // Parts for an actor ({female}): pussy only for women, cock only for men; unknown sex keeps both.
         function bodyPartsFor(actor) {
@@ -10051,6 +10065,7 @@
         // "no reason". Nothing picked yet: the first listed one.
         function punishRenderReason() {
             const t = punishObject();
+            if (t && t.reasonPicker) { punishRenderReasonButton(t); return; }
             const held = ((t && t.reasons) || []).slice();
             const reasons = held.slice();
             if (PUNISH.reason && PUNISH.reason !== PUNISH_NO_REASON && !held.includes(PUNISH.reason)) {
@@ -10071,6 +10086,39 @@
                 PUNISH.reasonCustom = i >= held.length && i < reasons.length;
                 punishUpdate();
             }));
+        }
+
+        // Another mod picks this object's reason (OrgasmEngine::SetReasonPicker, SkyrimNet_DOM's wheel): a button instead of
+        // the pulldown. It keeps the panel's values, hides the panel and asks the mod, which reopens it (reopenPunishPanel).
+        function punishRenderReasonButton(t) {
+            if (!PUNISH.reason) PUNISH.reason = (t.reasons && t.reasons[0]) || PUNISH_NO_REASON;
+            const host = document.getElementById('punish-reason');
+            host.innerHTML = '';
+            const root = document.createElement('div');
+            root.className = 'pulldown';
+            const valueEl = document.createElement('div');
+            valueEl.className = 'pulldown-value';
+            valueEl.textContent = PUNISH.reason + ' \u25B8';
+            root.appendChild(valueEl);
+            root.onclick = (e) => {
+                e.stopPropagation();
+                punishRemember();
+                if (typeof window.onPunishReasonPick === 'function')
+                    window.onPunishReasonPick(JSON.stringify({ object: t.id }));
+            };
+            host.appendChild(root);
+        }
+
+        // Punish_Reopen: the panel again on the values kept when the reason button hid it, with the picked reason ("" keeps it).
+        function reopenPunishPanel(r) {
+            if (!PUNISH_CFG) return;
+            const reason = String((r && r.reason) || '');
+            if (reason && PUNISH_LAST) {
+                const t = (PUNISH_CFG.actors || []).find(a => a.id === PUNISH_LAST.object);
+                PUNISH_LAST.reason = reason;
+                PUNISH_LAST.reasonCustom = reason !== PUNISH_NO_REASON && !((t && t.reasons) || []).includes(reason);
+            }
+            openPunishPanel(PUNISH_CFG);
         }
 
         function punishReasonDialogOpen() {
@@ -10165,6 +10213,7 @@
 
         // Opens on the last values where still offered: each punishRender* keeps a value only while it is listed.
         function openPunishPanel(cfg) {
+            PUNISH_CFG = cfg;
             const actors = (cfg && cfg.actors) || [];
             const first = actors[0] || {};
             INJURYENGINE = { installed: !!(cfg && cfg.injuryengine), sexual: !!(cfg && cfg.injuryengineSexual),
@@ -10946,6 +10995,7 @@
             SC.rapeAuto = false;
             SC.necroTouched = false;
             SC.necroAuto = false;
+            SC.intentExtra = null;
             SC.femdomAuto = false;
             SC.femdomDismissed = false;
             SC.femdomProbe = false;
@@ -10953,9 +11003,14 @@
             if (SC.nameFilterTimer) clearTimeout(SC.nameFilterTimer);
             SC.nameFilterTimer = 0;
             SC.animNameFilter = '';
+            if (SC.descFilterTimer) clearTimeout(SC.descFilterTimer);
+            SC.descFilterTimer = 0;
+            SC.descFilter = '';
+            SC.descColumn = SC_DESC_COLUMN_DEFAULT;
             DE.filterAnims = [];
             deSyncTagFilter('');
             scSyncNameFilterInputs();
+            scRenderDescColumnPulldown();
         }
 
         // WebUI Cancel (non-commit close): drop every draft, and have each live scene put back the state it
@@ -11284,6 +11339,8 @@
         const SC_SORT_OPTIONS = ['default', 'freq asc', 'freq desc', 'name asc', 'name desc'];
         // Opens on start frequency, least started first.
         const SC_SORT_DEFAULT = 'freq asc';
+        const SC_DESC_COLUMN_OPTIONS = ['description', 'tags'];
+        const SC_DESC_COLUMN_DEFAULT = 'description';
         // AnimDB tag synonym clusters (synonyms-broad.json / synonyms-strict.json); none = literal tags.
         const SC_SYNONYM_DEFAULT = 'broad';
         const SC_SYNONYM_OPTIONS = ['broad', 'strict', 'none'];
@@ -11338,6 +11395,10 @@
             // Animation table name filter (lowercase substring), shared by the SC and DE tables.
             animNameFilter: '',
             nameFilterTimer: 0,
+            // Animation table description column: what it shows (description / tags) and its substring filter.
+            descColumn: SC_DESC_COLUMN_DEFAULT,
+            descFilter: '',
+            descFilterTimer: 0,
             synonyms: SC_SYNONYM_DEFAULT,
             // Devious Devices tags (sexlab.tags.filter_by_devious_devices): ddAuto = tags auto-added from worn
             // devices, ddProbe = still dropping them when nothing matches, ddDismissed = removed by the player.
@@ -11649,6 +11710,72 @@
             }
         }
 
+        // Anim table description header: description (first described stage, names filled in) or the row's tags.
+        // The filter-row field under it matches the shown kind; SC and DE copies stay in sync.
+        function scRenderDescColumnPulldown() {
+            if (!SC_DESC_COLUMN_OPTIONS.includes(SC.descColumn)) SC.descColumn = SC_DESC_COLUMN_DEFAULT;
+            const onPick = v => {
+                if (v === SC.descColumn) return;
+                SC.descColumn = v;
+                scRenderDescColumnPulldown();
+                if (SC.descFilter) {
+                    scRefreshTags();
+                    scRefreshAnims();
+                } else {
+                    scRenderAnimList();
+                    deRenderAnimList();
+                }
+            };
+            for (const pre of ['sc', 'de']) {
+                const host = document.getElementById(pre + '-desc-col-pulldown');
+                if (host) {
+                    host.innerHTML = '';
+                    host.appendChild(createPulldown(SC_DESC_COLUMN_OPTIONS, SC.descColumn, onPick));
+                }
+                const input = document.getElementById(pre + '-desc-filter');
+                if (input) {
+                    input.placeholder = 'filter ' + SC.descColumn;
+                    if (input !== document.activeElement && input.value.trim().toLowerCase() !== SC.descFilter)
+                        input.value = SC.descFilter;
+                }
+            }
+        }
+
+        // Description filter field: debounced re-query; rows pass through scFilterAnimsByHasDescription.
+        function scOnDescFilterInput(value) {
+            SC.descFilter = String(value || '').trim().toLowerCase();
+            for (const id of ['sc-desc-filter', 'de-desc-filter']) {
+                const el = document.getElementById(id);
+                if (el && el !== document.activeElement && el.value !== value) el.value = value;
+            }
+            if (SC.descFilterTimer) clearTimeout(SC.descFilterTimer);
+            SC.descFilterTimer = setTimeout(() => {
+                SC.descFilterTimer = 0;
+                scRefreshTags();
+                scRefreshAnims();
+            }, 250);
+        }
+
+        // Tags mode: any tag label contains the text. Description mode: any stage's text, raw or with names.
+        function scAnimMatchesDescFilter(a) {
+            const q = SC.descFilter;
+            if (!q) return true;
+            if (SC.descColumn === 'tags')
+                return deAnimTagLabels(a).some(t => String(t).toLowerCase().includes(q));
+            const sd = (a && a._stage_descriptions) || {};
+            let names = null;
+            for (const k of Object.keys(sd)) {
+                const v = sd[k];
+                if (v == null) continue;
+                const text = String(v);
+                if (!text.trim()) continue;
+                if (text.toLowerCase().includes(q)) return true;
+                if (!names) names = dePreviewNamesFor(a);
+                if (deSubstitute(text, names).toLowerCase().includes(q)) return true;
+            }
+            return false;
+        }
+
         // Anim table filter-row star: filled = favorites only, hollow = show all. SC and DE copies stay in sync.
         function scRenderFavoritesToggle() {
             for (const hostId of ['sc-fav-filter', 'de-fav-filter']) {
@@ -11795,6 +11922,7 @@
             scArmFilterDowngrade(forcedFilterBy);
             scRenderHasDescriptionPulldown();
             scRenderSortPulldown();
+            scRenderDescColumnPulldown();
             scRenderSynonymsPulldown();
             scRenderLastStagePulldown();
             scRenderFavoritesToggle();
@@ -12977,26 +13105,27 @@
         // The options for this cast. Directed ones (oral / anal to X, prepare X, clean X): two or more actors with a
         // known gender; the giver is the initiator, or the first other actor (scCleanFor). Creatures get clean only.
         function scIntentOptions() {
-            const opts = ['sexual', 'kissing', 'cuddle'].map(a => ({ key: a, label: a, act: a }));
+            const opts = ['sexual', 'cuddle', 'kissing'].map(a => ({ key: a, label: a, act: a }));
+            opts.push({ key: 'custom', label: 'custom', act: 'custom' });
             const cands = scCleanCandidates();
             // 2026-11-17: vaginal X (X has a pussy) and anal X per receiver; plain vaginal is gone.
-            for (const act of ['vaginal', 'anal', 'oral', 'prepare', 'clean']) {
-                for (const p of cands) {
+            // 2026-11-30: rows in the order of SC_INTENT_ACT_ROWS; col = the receiver's cast index (scIntentGrid).
+            for (const act of SC_INTENT_ACT_ROWS) {
+                cands.forEach((p, col) => {
                     const fid = scPosFid(p);
                     const human = Number(scPosGender(p)) < 2;
-                    if (!human && act !== 'clean') continue;
-                    if (act === 'vaginal' && !(Number(scPosGender(p)) === 1 || scPosIntersex(p))) continue;
+                    if (!human && act !== 'clean') return;
+                    if (act === 'vaginal' && !(Number(scPosGender(p)) === 1 || scPosIntersex(p))) return;
                     const c = scCleanFor(fid);
-                    if (!c) continue;
+                    if (!c) return;
                     const name = p._name || p.name || '?';
                     opts.push({
                         key: act + ':' + fid,
                         label: act === 'oral' ? `oral to ${name}` : `${act} ${name}`,
-                        act: act, giver: c._giver, receiver: fid, part: c._part
+                        act: act, giver: c._giver, receiver: fid, part: c._part, col: col
                     });
-                }
+                });
             }
-            opts.push({ key: 'custom', label: 'custom', act: 'custom' });
             return opts;
         }
 
@@ -13007,6 +13136,8 @@
         // Position-0 pin (2026-11-17): a directed pick (vaginal / anal / oral / clean / prepare X) seats X in position
         // 0. Derived from the pick, so it goes with it. All-human casts only (the orgasm matrix seats humans).
         const SC_DIRECTED_ACTS = ['vaginal', 'anal', 'oral', 'clean', 'prepare'];
+        // Intent menu rows after the actor-free first row (2026-11-30), one per act.
+        const SC_INTENT_ACT_ROWS = ['prepare', 'vaginal', 'oral', 'anal', 'clean'];
         // An oral / clean / prepare of a cock seats the giver there instead (SexLab's position 0 is the mouth in a
         // blowjob; Scene.AnimIntent_Seat and LastStage_OrderedCast do the same).
         function scSeatFirstFor(o) {
@@ -13068,27 +13199,21 @@
             if (info) info.intentSel = SC.intentSel;
         }
 
-        // Intent menu columns (2026-11-18): 8 rows per column, and one act's options (prepare Bob, prepare Mary) stay
-        // in one column: a group that doesn't fit the rest of a column starts the next. A group longer than a column
-        // starts a fresh column and wraps. Returns label -> {col, row} (1-based grid lines).
-        const SC_INTENT_ROWS = 8;
+        // Intent menu grid (2026-11-30): row 1 holds the actor-free options (sexual, cuddle, kissing, custom); each
+        // following row is one act (SC_INTENT_ACT_ROWS) with its options in cast order, one column per actor, so
+        // "prepare Bob" sits above "vaginal Bob". A cell stays empty where an actor has no option (male: vaginal).
+        // Returns label -> {col, row} (1-based grid lines).
         function scIntentGrid(opts) {
-            const groups = [];
-            for (const o of opts) {
-                const g = SC_DIRECTED_ACTS.includes(o.act) ? o.act : (o.act === 'custom' ? 'custom' : 'base');
-                const last = groups[groups.length - 1];
-                if (last && last.key === g) last.items.push(o);
-                else groups.push({ key: g, items: [o] });
-            }
             const cells = new Map();
-            let col = 1, row = 0;
-            for (const g of groups) {
-                if (row > 0 && row + g.items.length > SC_INTENT_ROWS) { col++; row = 0; }
-                for (const o of g.items) {
-                    if (row >= SC_INTENT_ROWS) { col++; row = 0; }
-                    cells.set(o.label, { col: col, row: ++row });
-                }
+            let baseCol = 0;
+            for (const o of opts) {
+                const r = SC_INTENT_ACT_ROWS.indexOf(o.act);
+                if (r < 0 || !Number.isInteger(o.col)) cells.set(o.label, { col: ++baseCol, row: 1 });
+                else cells.set(o.label, { col: o.col + 1, row: r + 2 });
             }
+            // Rows with no option at all collapse (no empty bands between act rows).
+            const used = [...new Set([...cells.values()].map(c => c.row))].sort((a, b) => a - b);
+            for (const c of cells.values()) c.row = used.indexOf(c.row) + 1;
             return cells;
         }
 
@@ -13127,15 +13252,50 @@
         // Intent words (2026-11-17): every pick resets all of them to grey, then sets its own. A click on one that no
         // longer fits the pick moves the pulldown (scIntentAfterWordClick). Other words (bound, rape, necro, the tag
         // list) are the player's alone: a click never changes the pick.
-        const SC_INTENT_WORDS = ['sexual', 'vaginal', 'oral', 'anal', 'kissing', 'cuddling'];
+        const SC_INTENT_WORDS = ['sexual', 'vaginal', 'oral', 'anal', 'kissing', 'cuddle'];
+        // The cuddle pick also turns these red (2026-11-30). They are not intent words: a click on one never moves
+        // the pick. The next pick puts them (and their touched flags) back as they were (scIntentWordsReset).
+        const SC_CUDDLE_SUPPRESS = ['restrained', 'rape', 'necro', 'aggressive', 'spanking'];
 
         function scIntentWordsReset() {
             SC.tags = SC.tags.filter(t => !SC_INTENT_WORDS.includes(t));
             SC.suppress = SC.suppress.filter(t => !SC_INTENT_WORDS.includes(t));
+            scIntentExtraRestore();
             if (SC.clean) {
                 SC.clean = null;
                 scCleanWordsOff();
             }
+        }
+
+        // Cuddle pick: remember each extra word's state and the touched flags, then turn the words red and mark them
+        // touched so the auto defaults (bound / rape / necro) leave them alone.
+        function scIntentExtraSuppress() {
+            const words = {};
+            for (const t of SC_CUDDLE_SUPPRESS)
+                words[t] = SC.tags.includes(t) ? 'white' : (SC.suppress.includes(t) ? 'red' : 'grey');
+            SC.intentExtra = {
+                words: words,
+                boundTouched: SC.boundTouched, rapeTouched: SC.rapeTouched, necroTouched: SC.necroTouched
+            };
+            for (const t of SC_CUDDLE_SUPPRESS) scIntentAddWord(t, true);
+            SC.boundTouched = SC.rapeTouched = SC.necroTouched = true;
+        }
+
+        // Undo scIntentExtraSuppress: words still red go back to their old state (a word clicked since is the
+        // player's and stays); the touched flags go back too, so the auto defaults resume.
+        function scIntentExtraRestore() {
+            const x = SC.intentExtra;
+            if (!x) return;
+            SC.intentExtra = null;
+            for (const [t, was] of Object.entries(x.words)) {
+                if (!SC.suppress.includes(t)) continue;
+                SC.suppress = SC.suppress.filter(v => v !== t);
+                if (was === 'white') SC.tags.push(t);
+                else if (was === 'red') SC.suppress.push(t);
+            }
+            SC.boundTouched = x.boundTouched;
+            SC.rapeTouched = x.rapeTouched;
+            SC.necroTouched = x.necroTouched;
         }
 
         function scIntentAddWord(t, red) {
@@ -13153,7 +13313,7 @@
             if (!o || o.act === 'custom') return false;
             const want = { white: [], red: [] };
             if (o.act === 'kissing' || o.act === 'cuddle') {
-                want.white.push(o.act === 'cuddle' ? 'cuddling' : 'kissing');
+                want.white.push(o.act === 'cuddle' ? 'cuddle' : 'kissing');
                 want.red.push('sexual');
             } else if (o.act === 'clean' || o.act === 'prepare') {
                 want.white.push('oral');
@@ -13185,7 +13345,8 @@
             scRenderIntentPulldown();
         }
 
-        // A pick sets the filter words: sexual / vaginal white; kissing / cuddling white with sexual red; oral to X:
+        // A pick sets the filter words: sexual / vaginal white; kissing white with sexual red; cuddle white with sexual
+        // and SC_CUDDLE_SUPPRESS red; oral to X:
         // oral white, X's orgasm white, the rest red; anal to X: anal white; clean / prepare: the clean's words
         // (scCleanWords). custom changes nothing. Only entries added afterwards take it (scNewStamp).
         function scApplyIntent(o, quiet) {
@@ -13210,8 +13371,9 @@
                     scIntentAddWord(o.act);
                     scSetOrgasmAll(null);
                 } else if (o.act === 'kissing' || o.act === 'cuddle') {
-                    scIntentAddWord(o.act === 'cuddle' ? 'cuddling' : 'kissing');
+                    scIntentAddWord(o.act === 'cuddle' ? 'cuddle' : 'kissing');
                     scIntentAddWord('sexual', true);
+                    if (o.act === 'cuddle') scIntentExtraSuppress();
                     scSetOrgasmAll(null);
                 } else if (o.act === 'oral') {
                     scIntentAddWord('oral');
@@ -13483,8 +13645,10 @@
             window.onAnimDbQuery(JSON.stringify({ _request_id: String(id), _type: 'tags', _filter: scBuildFilter(), _n: 0 }));
         }
 
-        // Fixed tag words, always shown on their own line under the filter field (restrained shows as "bound").
-        const SC_FIXED_TAGS = ['sexual', 'vaginal', 'oral', 'anal', 'restrained', 'rape', 'necro'];
+        // Fixed tag words, always shown on their own line under the filter field (restrained shows as "bound"). cuddle is
+        // derived by AnimDB from cuddle_tags.json (cuddling, spooning, snuggle, ...), loving from loving_tags.json
+        // (loving, romance, romantic, sensual, ...).
+        const SC_FIXED_TAGS = ['sexual', 'vaginal', 'oral', 'anal', 'cuddle', 'loving', 'restrained', 'rape', 'necro'];
         const SC_FIXED_SET = new Set(SC_FIXED_TAGS);
         const scIsFixedTag = t => SC_FIXED_SET.has(String(t).toLowerCase());
 
@@ -13681,13 +13845,16 @@
             return false;
         }
 
+        // The filter pulldown's described / undescribed, then the description column's substring field.
         function scFilterAnimsByHasDescription(anims) {
             const mode = SC.hasDescription || 'any';
+            let out = anims || [];
             if (mode === 'described')
-                return (anims || []).filter(scAnimHasDescription);
-            if (mode === 'undescribed')
-                return (anims || []).filter(a => !scAnimHasDescription(a));
-            return anims || [];
+                out = out.filter(scAnimHasDescription);
+            else if (mode === 'undescribed')
+                out = out.filter(a => !scAnimHasDescription(a));
+            if (SC.descFilter) out = out.filter(scAnimMatchesDescFilter);
+            return out;
         }
 
         function scGenderPosKey(a) {
@@ -13996,7 +14163,7 @@
                     scRefreshAnims();
                     return;
                 }
-                if (!anims.length && SC.filterChain.length && (SC.hasDescription || 'any') === 'any' && !SC.favoritesOnly) {
+                if (!anims.length && SC.filterChain.length && (SC.hasDescription || 'any') === 'any' && !SC.favoritesOnly && !SC.descFilter) {
                     scFilterChainStep();
                     scRefreshTags();
                     scRefreshAnims();
@@ -14527,6 +14694,13 @@
             // else custom (scIntentCurrent derives it from '').
             SC.intentSel = '';
             SC.listRequireAll = !!p.require_all;
+            // The cuddle line (2026-11-30): the Intent pulldown's cuddle pick (cuddle white; sexual and
+            // SC_CUDDLE_SUPPRESS red). The line's orgasm mode below still applies.
+            if (String(p.intent || '').toLowerCase() === 'cuddle') {
+                SC.tags = [];
+                SC.suppress = [];
+                scApplyIntent(scIntentOption('cuddle'), true);
+            }
             // The line's orgasm mode (oral to Bob: male orgasms; clean / cuddle: none orgasms). Nothing found: gender,
             // then any (the result handlers walk SC.filterChain).
             // Lower case: Papyrus interns "none" as the keyword None, so the cuddle filter arrived as "orgasm_None"
@@ -14641,12 +14815,14 @@
         }
 
         // Slots of the pending pick, as indexes into the bound scene's positions; the current order without a
-        // full gender match (a stub row, until deOnAnimRowResult brings the full one). The preview only: the
-        // SceneInfo keeps its order, because the commit sends it and a change there would run ChangeActors.
+        // full gender match (a stub row, until deOnAnimRowResult brings the full one). The SceneInfo keeps its
+        // order; ▲/▼ during the pick set pend.order (2026-11-30), which wins and rides the pick's one commit.
         function dePendingActorOrder() {
             const info = deSceneInfoForPick();
             const pos = (info && info.positions) || [];
-            const order = dePendingActive()
+            const pend = dePendingActive() ? DE.pendingSwitch : null;
+            if (pend && Array.isArray(pend.order) && pend.order.length === pos.length) return pend.order.slice();
+            const order = pend
                 ? scOrderForAnim(pos, DE.pendingSwitch.row, deSeatForPick(info, DE.pendingSwitch)) : null;
             return order || pos.map((p, i) => i);
         }
@@ -14726,7 +14902,6 @@
             const offCls = editable ? '' : ' de-disabled';
             // Added actors: the victim role goes out with the commit; the other columns depend on the animation.
             const victimPending = live && !!liveInfo.pendingActorChange;
-            const pendingPick = dePendingActive();
             DE.posDraft.forEach((p, i) => {
                 const src = p._src != null ? p._src : i;
                 const mods = scParseMods(p);
@@ -14742,8 +14917,9 @@
                 // Live scene only: reorders the scene's actors; applied by ApplyWebUICommit when the WebUI closes.
                 const tdMove = document.createElement('td');
                 tdMove.className = 'col-move';
-                // Hidden once the animation was changed in this open (2026-11-15): the order is the pick's to set.
-                if (live && !pendingPick && !DE.animChanged && i < liveCount) {
+                // Also during an animation pick (2026-11-30): ▲/▼ reorder the pick's seating (pend.order) and its one
+                // commit reorders first, then switches, without the seat fields. Added actors (past liveCount) have none.
+                if (live && i < liveCount) {
                     const move = document.createElement('div');
                     move.className = 'pos-move';
                     if (i > 0) {
@@ -15206,11 +15382,25 @@
         // Swap two actors of the live scene. Only the SceneInfo changes here; the
         // commit close (flushSceneInfos) runs ChangeActors if the order differs; Cancel drops the reorder.
         // DE.posDraft stays put: its settings belong to the animation slot, not the actor.
+        // A pending pick (2026-11-30): the rows show the pick's seating, so ▲/▼ swap that order (pend.order);
+        // deSendPendingSwitch sends it with the pick in one commit (ChangeActors, then the switch).
         function deMovePos(i, dir) {
             const info = deStopLiveInfo();
             if (!info || !info.positions) return;
             const j = i + dir;
             if (i < 0 || j < 0 || i >= info.positions.length || j >= info.positions.length) return;
+            const pend = dePendingActive() ? DE.pendingSwitch : null;
+            if (pend && !pend.sent && pend.key === info.key) {
+                const order = dePendingActorOrder();
+                if (i >= order.length || j >= order.length) return;
+                const t = order[i];
+                order[i] = order[j];
+                order[j] = t;
+                pend.order = order;
+                deLoadPosDraft();
+                deRenderStages(); // also the names and the actor rows (deRenderNames)
+                return;
+            }
             const tmp = info.positions[i];
             info.positions[i] = info.positions[j];
             info.positions[j] = tmp;
@@ -15220,10 +15410,12 @@
                 SC.positions[i] = SC.positions[j];
                 SC.positions[j] = t;
                 scRenderPositions();
+                scRenderIntentPulldown(); // the menu's actor columns follow the cast order
             }
             info.dirty = true;
             info.pendingReorder = true;
             deRenderNames();
+            deRenderActors();
         }
 
         function deInsertActor(i) {
@@ -15441,6 +15633,7 @@
             scRenderGenderButton();
             scRenderHasDescriptionPulldown();
             scRenderSortPulldown();
+            scRenderDescColumnPulldown();
             scRenderSynonymsPulldown();
             scRenderInitiatorPulldown();
             scRenderFavoritesToggle();
@@ -15476,7 +15669,7 @@
                 deRefreshFilterAnims();
                 return;
             }
-            if (!anims.length && SC.filterChain.length && (SC.hasDescription || 'any') === 'any' && !SC.favoritesOnly) {
+            if (!anims.length && SC.filterChain.length && (SC.hasDescription || 'any') === 'any' && !SC.favoritesOnly && !SC.descFilter) {
                 scFilterChainStep();
                 scRefreshTags();
                 deRefreshFilterAnims();
@@ -15500,7 +15693,7 @@
                 return scGenderLabel(g);
             }).join(' ');
             const stages = (a._stage_count != null) ? a._stage_count : '';
-            const desc = previewDescription(a);
+            const desc = SC.descColumn === 'tags' ? deAnimTagLabels(a).join(', ') : previewDescription(a);
             return `<td class="col-genders">${escapeHtml(genders)}</td>` +
                 `<td class="col-mods">${escapeHtml(formatMods(a))}</td>` +
                 `<td class="col-name">${clean ? `<span class="clean-badge">${escapeHtml(clean === true ? 'cleaning' : String(clean))}</span>` : ''}${escapeHtml(a._name || a._registry || '(unnamed)')}</td>` +
@@ -15769,8 +15962,6 @@
                 const ci = Number.isInteger(chainIdx) ? chainIdx : deChainFor(info).findIndex(r => deRegEq(r, reg));
                 DE.pendingSwitch = { key: info.key, reg: reg, row: full, chainIdx: ci };
                 info.nextRegistry = reg;
-                // The Actor table's ▲▼ stay off for the rest of this open (they no longer match the pick).
-                DE.animChanged = true;
                 deLoadPendingPreview();
             }
             deRenderAnimList();
@@ -15818,14 +16009,26 @@
                 info.dirty = true;
                 return;
             }
-            const commit = {
+            // ▲/▼ during the pick, or other SceneInfo edits: one commit with the full SceneInfo and the pick on
+            // top (2026-11-30 log: a second, full commit from flushSceneInfos carried the old _active_registry
+            // and stage, and Papyrus switched back). Papyrus runs ChangeActors first, then the switch.
+            const userOrder = Array.isArray(pend.order) && pend.order.length === (info.positions || []).length;
+            const merged = userOrder || info.dirty || info.pendingReorder;
+            const commit = merged ? info.toCommitJson() : {
                 _key: info.key,
                 _mode: 'active',
-                _scene_sid: info.scene_sid,
-                _active_registry: pend.reg,
-                _change_by: changeBy,
-                _reseed_defaults: 1
+                _scene_sid: info.scene_sid
             };
+            commit._active_registry = pend.reg;
+            commit._next_registry = pend.reg;
+            commit._change_by = changeBy;
+            commit._reseed_defaults = 1;
+            if (merged) {
+                if (userOrder) commit._positions = pend.order.map(k => info.positions[k]);
+                // The playing animation's stage means nothing to the pick (it restarts at stage 1).
+                commit._stage = 0;
+                commit._add_registries = [];
+            }
             if (adds.length) commit._add_registries = adds;
             const chain = deChainFor(info);
             commit._chain_registries = chain.slice();
@@ -15841,9 +16044,10 @@
                 .map(p => formIdU32(p && (p._form_id != null ? p._form_id : p.formId)))
                 .filter(fid => fid && scOrgasmState(fid) >= 0)
                 .map(fid => ({ _form_id: fid, _orgasm: scOrgasmState(fid) }));
-            if (matrix.length && scOrgasmSet()) commit._orgasm_matrix = matrix;
+            // The user's ▲/▼ order wins: no seating fields (Scene.SeatByMatrix would re-seat).
+            if (matrix.length && scOrgasmSet() && !userOrder) commit._orgasm_matrix = matrix;
             // Position-0 pin (2026-11-17): the pick entry's directed intent (no stamp: the Intent pulldown's).
-            const seat = deSeatForPick(info, pend);
+            const seat = userOrder ? 0 : deSeatForPick(info, pend);
             if (seat) commit._seat_first = seat;
             // Gender grey (2026-11-18): Scene.SeatByMatrix seats by the orgasm words without a sex test.
             if ((seat || commit._orgasm_matrix) && scFilterMode() === 'none') commit._seat_any_sex = 1;
@@ -15852,6 +16056,12 @@
                 commit._narrate_style = 1;
             }
             window.onSceneInfoCommit(JSON.stringify({ _scenes: [commit] }));
+            if (merged) {
+                // Sent: flushSceneInfos must not send the SceneInfo again.
+                info.dirty = false;
+                info.pendingReorder = false;
+                info.narrateStyle = false;
+            }
         }
 
         // Commit close with added actors but no pick: send no registry, so SexLab's ChangeActors picks an

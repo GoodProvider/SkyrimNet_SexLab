@@ -13,7 +13,7 @@
         + beside 9, a wide Num 0 (auto play / join an NPC scene) under 1 and 2, ask (Num .) under Num 3, and Enter (aid) beside
         ask on the same row (ask and aid mirror each other).
         A last column holds up / down (keys.list_up / list_down, the slower / faster keys) beside slower / faster, shown only while lastStage.open, also with every HUD group off. While it is open the slower / faster cells are dimmed (those keys move the list), the next cell stays lit, and a press of it applies the current line.
-        The list itself marks the line above the selection with the up key and the line below with the down key ("Num -" / "Num +" shown as "-" / "+").
+        The list itself marks the selection with "*" (the next key starts it), the line above it with the up key and the line below with the down key ("Num -" / "Num +" shown as "-" / "+").
         Two independent parts: #enjoyment (stage row + actor rows; groups.enjoyment only) and #controls (everything else).
         Same position and scale as the overlay's ControlPanel (#left-column in index.html).
     -->
@@ -353,8 +353,10 @@
             return ARROWS[k] || k;
         }
 
-        // Marker for row i: the up key on the row above the selection, the down key on the row below.
+        // Marker for row i: '*' on the selection (the next key starts it), the up key on the row above, the down key
+        // on the row below.
         function listMarker(i, index) {
+            if (i === index) return '*';
             if (i === index - 1) return listKeyShort(lastListKeys.list_up);
             if (i === index + 1) return listKeyShort(lastListKeys.list_down);
             return '';

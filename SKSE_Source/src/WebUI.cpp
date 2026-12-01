@@ -1287,6 +1287,36 @@ void InitWebUI()
             });
         });
 
+        // Punish panel reason button (OrgasmEngine::SetReasonPicker): {object}. The panel hides (its values are kept in
+        // the page) and the picker mod's event goes out; the mod reopens the panel with Punish_Reopen.
+        UiEngine::RegisterListener("onPunishReasonPick", [](const char* value) {
+            RunGuarded("onPunishReasonPick", [&] {
+                RE::FormID object = 0;
+                try {
+                    object = nlohmann::json::parse(value ? value : "{}").value("object", static_cast<RE::FormID>(0));
+                } catch (...) {
+                    webui_log::warn("onPunishReasonPick: bad JSON");
+                }
+                const std::string ev = OrgasmEngine::GetReasonPicker(object);
+                if (ev.empty()) {
+                    webui_log::warn("onPunishReasonPick: no picker for {:#x}", object);
+                    return;
+                }
+                WebUI_Invoke("hidePunishPanel();");
+                WebUI_Visibility_HideWithoutCommit();
+                webui_log::info("onPunishReasonPick {:#x} -> {}", object, ev);
+                SKSE::GetTaskInterface()->AddTask([ev, object]() {
+                    auto* source = SKSE::GetModCallbackEventSource();
+                    auto* target = RE::TESForm::LookupByID<RE::Actor>(object);
+                    if (!source || !target)
+                        return;
+                    const std::string str = std::to_string(static_cast<std::int32_t>(object));
+                    SKSE::ModCallbackEvent mod{ ev.c_str(), str.c_str(), 0.0f, target };
+                    source->SendEvent(&mod);
+                });
+            });
+        });
+
         // Punish / Aid part pulldown: the player agreed to turn on Injury Engine's sexual body parts.
         UiEngine::RegisterListener("onInjuryEngineSexualParts", [](const char*) {
             RunGuarded("onInjuryEngineSexualParts", [&] {

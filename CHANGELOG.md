@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### WebUI (untested)
+- **cuddle filter word (2026-11-30):** new derived AnimDB tag `cuddle` (`cuddle_tags.json`: cuddle, cuddling, cuddles, spooning, spoon, snuggle, snuggling, snuggles, cuddlefrombehind, also as a whole name word; `AnimationDB.cpp` `kCuddleTag`). The fixed words now read sexual, vaginal, oral, anal, **cuddle**, bound, rape, necro. The broad `cuddling` synonym cluster also holds spooning / spoon / snuggle(s/ing) / cuddles.
+- **loving filter word (2026-11-30):** new derived AnimDB tag `loving` (`loving_tags.json`: loving, romance, romantic, lovemaking, sensual, intimate, passionate, lovingkiss, also as a whole name word; `AnimationDB.cpp` `kLovingTag`). SexLab's built-in packs tag their romantic animations `Loving`. The fixed words now read sexual, vaginal, oral, anal, cuddle, **loving**, bound, rape, necro. The broad `loving` synonym cluster also holds romantic / lovemaking / sensual / intimate / passionate.
+- **Cuddle intent (2026-11-30):** turns cuddle white and sexual, bound, rape, necro, aggressive and spanking red. The next pick puts the extra words and their auto defaults back (`SC_CUDDLE_SUPPRESS`, `SC.intentExtra`).
+- **Intent pulldown grid (2026-11-30):** row 1 is sexual / cuddle / kissing / custom; each following row is one act (prepare, vaginal, oral, anal, clean), one column per actor in cast order (`scIntentGrid`, `SC_INTENT_ACT_ROWS`).
+- **Description Editor actor arrows (2026-11-30):** the Actor table's ▲▼ now show in a live scene during and after an animation pick too (`DE.animChanged` removed). A reorder re-renders the Intent pulldown columns. The commit reorders first, then switches the animation.
+- **Lap pillow is cuddle (2026-11-30):** `cuddle_tags.json` adds `lappillow` (Ace_LapPillow).
+- **Description Editor reorder during a pick (2026-11-30):** ▲▼ now reorder the pick's seating (`DE.pendingSwitch.order`). The pick goes out in one commit with the new order (ChangeActors, then the switch). Before, a second stale commit switched the scene back to the old animation.
+- **Description / tags column (2026-11-30):** the animation tables' description header is a pulldown (description / tags), with a substring filter field under it in the filter row.
+- **Reorder crash fix (2026-11-30):** with SexLab 1.6x, a Description Editor ▲▼ that only swaps the same two actors now uses `thread.ChangePositions` (the PgUp / PgDn swap, `LastStage_ApplyOrder`) instead of `ChangeActors`. `ChangeActors` crashed in `SexLabUtil.dll` (`IsInPosition` with a None marker) after its aliases were cleared. Creature pairs keep their order.
+- **Last-stage list `*` (2026-11-30):** the selected line shows `*` (the next key starts it), next to `-` above and `+` below (`hud.html` `listMarker`).
+- **Cuddle line uses the cuddle intent (2026-11-30):** opening the editor from the list's cuddle line applies the Intent pulldown's cuddle pick (preset `intent: "cuddle"`, `deApplyListPreset`). The automatic pick requires the derived `cuddle` tag and suppresses sexual, restrained, rape, necro, aggressive and spanking. If nothing matches, it falls back to the old `nonsexual` filter (`cuddle_wide`).
+
 ## [0.37.10](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10) — since [0.37.9](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9)
 
 ### Animations (untested)

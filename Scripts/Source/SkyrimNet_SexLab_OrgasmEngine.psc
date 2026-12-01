@@ -157,6 +157,10 @@ bool Function AskOrder(Actor by, Actor target, bool order, String key, String te
 ; Another mod (SkyrimNet_DOM) supplies a reason target can be punished for in its scene ("Nina spoke without
 ; permission"); it appears in the Punish panel's reason pulldown.
 Function AddPunishReason(Actor by, Actor target, String reason) global native
+; Another mod picks target's punish reason in its own UI for this scene (SkyrimNet_DOM's wheel Reason ring). The Punish
+; panel's reason becomes a button that hides the panel and sends modEvent (strArg = target FormID); the mod answers with
+; SkyrimNet_SexLab_WebUI.Punish_Reopen(reason). "" clears it.
+Function SetReasonPicker(Actor target, String modEvent) global native
 ; punisher hurts target (anyone else in its scene, the player included) by method (slap / pinch / punch / pull, a
 ; weak attack spell the punisher knows, or a free phrase like "biting") on part (body, face, nipples, ...) because
 ; reason ("" for none): "Bob punishes Nina by pinching Nina's nipples, because Nina refused Bob's order to ...". With

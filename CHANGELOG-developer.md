@@ -2,6 +2,27 @@ https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
+## Unreleased
+
+### Punish panel: reason picked by another mod (SkyrimNet_DOM wheel)
+- `SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker(Actor, String modEvent)` (`OrgasmEngine::SetReasonPicker` / `GetReasonPicker`, kept on the actor's scene state). `Hud.cpp OnPunish` adds `reasonPicker` per actor.
+- `index.html`: `punishRenderReasonButton` replaces the reason pulldown for such an object. A click runs `punishRemember` and `window.onPunishReasonPick({object})`. `reopenPunishPanel({reason})` reopens on the kept values (`PUNISH_CFG`, `PUNISH_LAST`). A reason the object doesn't hold is a custom one.
+- `WebUI.cpp` listener `onPunishReasonPick`: hides the panel, sends the picker's mod event (strArg = object FormID, sender = object).
+- `SkyrimNet_SexLab_WebUI.Punish_Reopen(String reason)` (`Papyrus_WebUI.cpp`): invokes `reopenPunishPanel` and shows the WebUI.
+
+### WebUI (untested)
+- Derived AnimDB tag `cuddle` (`cuddle_tags.json`, by name too; `kCuddleTag`); `SC_FIXED_TAGS` adds `cuddle`; broad `cuddling` cluster adds spooning / spoon / snuggle(s/ing) / cuddles.
+- Derived AnimDB tag `loving` (`loving_tags.json`: loving, romance, romantic, lovemaking, sensual, intimate, passionate, lovingkiss; by name too; `kLovingTag`); `SC_FIXED_TAGS` adds `loving` after `cuddle`; broad `loving` cluster adds romantic / lovemaking / sensual / intimate / passionate.
+- Intent `cuddle`: `SC_INTENT_WORDS` uses `cuddle` (was `cuddling`); `SC_CUDDLE_SUPPRESS` red with touched flags saved in `SC.intentExtra`, restored by `scIntentWordsReset`.
+- `scIntentGrid`: rows = act (`SC_INTENT_ACT_ROWS` prepare, vaginal, oral, anal, clean), cols = `scCleanCandidates` index; CSS drops the 8-row column flow.
+- DE Actor table ▲▼: shown for every live position (`DE.animChanged` removed); `deMovePos` re-renders the Intent pulldown and the Actor table.
+- `cuddle_tags.json` adds `lappillow`.
+- `deMovePos` during a pending pick swaps `DE.pendingSwitch.order` (`dePendingActorOrder` returns it). `deSendPendingSwitch` merges the pick into `info.toCommitJson()` when there is a user order or the info is dirty: one commit, `_stage` 0, no seat fields with a user order. It then clears `dirty` / `pendingReorder`.
+- Anim tables: `SC.descColumn` (`scRenderDescColumnPulldown`) and `SC.descFilter` (`scOnDescFilterInput`, `scAnimMatchesDescFilter`, applied in `scFilterAnimsByHasDescription`). The chain step is skipped while it is set.
+- `ApplyWebUICommit` (SexLab 1.6x): a swap of the same 2 actors calls `LastStage_ApplyOrder` (`thread.ChangePositions`), not `ChangeActors` (null `MarkerRef` crash in `sslActorAlias.Snap` → `SexLabUtil.IsInPosition`). Trace `swap via ChangePositions ok:`.
+- `hud.html` `listMarker`: `'*'` on the selected row.
+- `LastStage_PresetJson` cuddle sends `intent: "cuddle"` (no any / suppress list); `deApplyListPreset` clears the words and calls `scApplyIntent(scIntentOption('cuddle'), true)`. `LastStage_Query` cuddle: `_must_tags` cuddle and suppress sexual, restrained, rape, necro, aggressive, spanking; new act `cuddle_wide` (old `_setting nonsexual` filter) is the fallback in `LastStage_PickRegistry`.
+
 ## 0.37.10
 
 ### Animations (untested)

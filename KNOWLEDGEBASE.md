@@ -790,6 +790,16 @@ The DLL is already SE+AE+VR (MinLL/CommonLibVR, below). Magelight places the vie
 
 **Status:** verified in game by the user.
 
+## SexLab 1.6x `ChangeActors` with the same two actors swapped can crash SexLabUtil (2026-11-30)
+
+**Symptom:** Description Editor ▲ on a live 2-actor scene, no pick, then Done. CTD: `EXCEPTION_ACCESS_VIOLATION` at `SexLabUtil.dll+2CA20` (`movss xmm0,[rdx+0x50]`, rdx = 0) in a native `(Actor, ObjectReference, float) -> bool`. Just before it, Papyrus logs `ActorChangeStart`, `ClearAlias(...) Actor present during alias clear!` for both actors, then `Cannot call SetAngle() on a None object` in `sslActorAlias.SyncLocation`. The stack runs `ApplyWebUICommit` → `ChangeActors` → `RealignActors`.
+
+**Cause:** with the same actor count and no forced animations, `ChangeActors` picks no animation (`aid` -1), so it skips `SetAnimation` and only calls `RealignActors`. The aliases had been cleared under it, so `MarkerRef` was None, and `Snap`'s `IsInPosition(ActorRef, MarkerRef, 75.0)` dereferenced null in the DLL. Why the aliases cleared isn't proven (the mod's log of that session was overwritten). With a forced pick (the `SetAnimation` path) the same reorder survived.
+
+**Rule:** a pure swap of two actors goes through `thread.ChangePositions` (the PgUp / PgDn swap, `Scene.LastStage_ApplyOrder`), never `ChangeActors`. Keep `ChangeActors` for joins and leaves. Logs: `checkpoints/2026-11-29-affection/logs/2026-11-30-09-28-15/`.
+
+**Status:** fix built, not yet tested in game.
+
 ## SexLab `AddAnimation` overwrites index 0 (2026-09-29)
 
 **Symptom:** after adding an animation in the Description Editor and reopening, the loaded list still had 3 rows. Log: `WebUI_SwitchToRegistry B_B_CCG idx:0`, while `WebUI_TakeCancelSnapshot anims:4`.

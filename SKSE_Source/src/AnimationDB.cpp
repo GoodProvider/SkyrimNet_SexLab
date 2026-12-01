@@ -59,6 +59,16 @@ namespace AnimationDB
         /// Guarded by g_mutex.
         std::unordered_set<std::string> g_necro_tags;
         constexpr const char* kNecroTag = "necro";
+        /// cuddle_tags.json: any of these on a row (or a whole word of its name / registry) derives the "cuddle"
+        /// tag (the animation row's cuddle word; spooning / snuggle packs often skip "cuddle"). Never "hug": the
+        /// hug idle keys on it. Guarded by g_mutex.
+        std::unordered_set<std::string> g_cuddle_tags;
+        constexpr const char* kCuddleTag = "cuddle";
+        /// loving_tags.json: any of these on a row (or a whole word of its name / registry) derives the "loving"
+        /// tag (the animation row's loving word; SexLab built-ins tag "Loving", others romance / romantic /
+        /// sensual). Guarded by g_mutex.
+        std::unordered_set<std::string> g_loving_tags;
+        constexpr const char* kLovingTag = "loving";
 
         /// Lowercase words of an animation name / registry: split at non-letters and at a lower→upper case
         /// change ("FB_NecroFemDomCow" → fb, necro, fem, dom, cow).
@@ -118,7 +128,9 @@ namespace AnimationDB
             const bool restrained = ApplyDerivedTagLocked(row, g_restraint_tags, kRestrainedTag, true);
             const bool rape = ApplyDerivedTagLocked(row, g_rape_tags, kRapeTag);
             const bool necro = ApplyDerivedTagLocked(row, g_necro_tags, kNecroTag, true);
-            return sexual || restrained || rape || necro;
+            const bool cuddle = ApplyDerivedTagLocked(row, g_cuddle_tags, kCuddleTag, true);
+            const bool loving = ApplyDerivedTagLocked(row, g_loving_tags, kLovingTag, true);
+            return sexual || restrained || rape || necro || cuddle || loving;
         }
 
         const SynonymMap* SynonymMapFor(SynonymMode mode)
@@ -1828,6 +1840,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
         auto restraint_tags = LoadDerivedTagsFile(dir / "restraint_tags.json");
         auto rape_tags = LoadDerivedTagsFile(dir / "rape_tags.json");
         auto necro_tags = LoadDerivedTagsFile(dir / "necro_tags.json");
+        auto cuddle_tags = LoadDerivedTagsFile(dir / "cuddle_tags.json");
+        auto loving_tags = LoadDerivedTagsFile(dir / "loving_tags.json");
         std::lock_guard lock(g_mutex);
         g_syn[0] = std::move(strict);
         g_syn[1] = std::move(broad);
@@ -1836,6 +1850,8 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
         g_restraint_tags = std::move(restraint_tags);
         g_rape_tags = std::move(rape_tags);
         g_necro_tags = std::move(necro_tags);
+        g_cuddle_tags = std::move(cuddle_tags);
+        g_loving_tags = std::move(loving_tags);
         int added = 0;
         for (auto& [reg, row] : g_rows) {
             if (ApplyDerivedTagsLocked(row)) {

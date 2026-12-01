@@ -10,6 +10,8 @@ Function YesNo_Open(String question, int creator_sid) global native
 ; Solo choice list: json { title, options:[{type:"papyrus", label, plugin, questFormId, scriptName,
 ; executionFunctionName, closeWebUI, parameterMapping}] }. Opens the WebUI when it is closed; Close / Esc picks nothing.
 Function Choice_Open(String json) global native
+; Reason picker answer (SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker): reopen the Punish panel with this reason ("" = unchanged).
+Function Punish_Reopen(String reason) global native
 Function SceneCreator_Open(String state_json) global native
 ; Soft refresh Scene Menu state without HideAll / showPanel (connection pulldown / main panel switch).
 Function SceneCreator_Configure(String state_json) global native

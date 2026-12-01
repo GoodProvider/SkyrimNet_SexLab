@@ -283,6 +283,11 @@ namespace PapyrusBindings_OrgasmEngine
         {
             OrgasmEngine::AddPunishReason(by, target, Str(reason));
         }
+        // Another mod picks target's punish reason in its own UI (OrgasmEngine::SetReasonPicker).
+        void SetReasonPicker(RE::StaticFunctionTag*, RE::Actor* target, RE::BSFixedString modEvent)
+        {
+            OrgasmEngine::SetReasonPicker(target, Str(modEvent));
+        }
         bool HasAidOptions(RE::StaticFunctionTag*, RE::Actor* a) { return ::Aid::HasOptions(a); }
         bool InjuryEngineInstalled(RE::StaticFunctionTag*) { return InjuryEngine::Installed(); }
         bool CanPunish(RE::StaticFunctionTag*, RE::Actor* a) { return OrgasmEngine::CanPunish(a); }
@@ -419,6 +424,7 @@ namespace PapyrusBindings_OrgasmEngine
         a_vm->RegisterFunction("Punish", s, PunishAction);
         a_vm->RegisterFunction("AskOrder", s, AskOrder);
         a_vm->RegisterFunction("AddPunishReason", s, AddPunishReason);
+        a_vm->RegisterFunction("SetReasonPicker", s, SetReasonPicker);
         a_vm->RegisterFunction("HasAidOptions", s, HasAidOptions);
         a_vm->RegisterFunction("InjuryEngineInstalled", s, InjuryEngineInstalled);
         a_vm->RegisterFunction("CanPunish", s, CanPunish);

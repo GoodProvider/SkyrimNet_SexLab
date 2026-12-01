@@ -48,7 +48,7 @@ Use `punish_*` (not obsolete `punishing_*`).
 
 `nonsexual_male_position_0`–`2` (LLM cuddle / comfort / affection actions, MCM affection) filter like `nonsexual` (strict, affection `tags_any`, suppress `sexual,spanking,aggressive,forplay,whip`) and add `male_position`. The cuddle actions pass a posture (`sitting` / `laying`) as the method tag, so without `tags_any` + `strict` the posture alone matched sex animations.
 
-The last-stage **Cuddle after sex** line queries AnimDB with the `nonsexual` setting plus suppress tags `sexual`, `spanking`, and `aggressive`. Don't suppress `foreplay` or `leadin` here: non-sexual affection animations are tagged with them, so the list comes back empty. The Description Editor's active-mode filter skips `_setting`, so that open is given those tags explicitly (`any` / `must` / `suppress`) instead of the setting name.
+The last-stage **cuddle** line (2026-11-30) uses the Intent pulldown's cuddle pick. The automatic pick (`Scene.LastStage_Query`) requires the derived `cuddle` tag ([tag-synonyms](tag-synonyms.md), `cuddle_tags.json`) and suppresses `sexual`, `restrained`, `rape`, `necro`, `aggressive` and `spanking`. When that finds nothing for the cast, it retries with `cuddle_wide`: the `nonsexual` setting plus suppress tags `sexual`, `spanking` and `aggressive`. Don't suppress `foreplay` or `leadin` there: non-sexual affection animations are tagged with them, so the list comes back empty. The Description Editor opened from the line gets `intent: "cuddle"` in its preset, and `deApplyListPreset` applies that pick (`scApplyIntent`) instead of a tag list.
 
 TargetMenu scene-start options and their settings:
 

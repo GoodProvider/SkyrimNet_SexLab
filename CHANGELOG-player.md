@@ -2,6 +2,21 @@ https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
+## Unreleased
+
+### WebUI (untested)
+- New **cuddle** filter word: finds cuddling, spooning and snuggling animations
+- New **loving** filter word: finds loving, romantic and sensual animations
+- New **cuddle** intent: cuddle on; sexual, bound, rape, necro, aggressive and spanking off
+- Intent menu is now a grid: one row per act, one column per actor
+- Description Editor: the actor ▲▼ arrows also work after you pick another animation
+- Lap pillow animations count as cuddle
+- Description Editor: reordering actors after picking an animation no longer switches back to the old one
+- Animation tables: the description column can show tags instead, and has a text filter
+- Fixed a crash when swapping two actors in the Description Editor without picking another animation (SexLab 1.6x)
+- Last-stage list: the selected line is marked with `*`
+- Last-stage list: the cuddle line uses the cuddle intent (cuddle on; sexual, bound, rape, necro, aggressive and spanking off)
+
 ## 0.37.10
 
 ### Animations (untested)

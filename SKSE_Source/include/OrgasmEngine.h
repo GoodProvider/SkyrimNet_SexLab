@@ -295,6 +295,11 @@ namespace OrgasmEngine
     std::string GetCurrentStrategyReason(RE::FormID target);
     /// Another mod (SkyrimNet_DOM) supplies a reason `target` can be punished for ("Nina spoke without permission").
     void AddPunishReason(RE::Actor* by, RE::Actor* target, const std::string& reason);
+    /// Another mod picks target's punish reason in its own UI (SkyrimNet_DOM's wheel): the Punish panel shows a button
+    /// that hides the panel and sends this mod event (strArg = target FormID). The mod answers with
+    /// SkyrimNet_SexLab_WebUI.Punish_Reopen. Kept for target's scene only; "" clears it.
+    void SetReasonPicker(RE::Actor* target, const std::string& modEvent);
+    std::string GetReasonPicker(RE::FormID target);
     /// by asks or orders target to take a strategy: requestKey one of GetRequestOptions(target) keys, or "" with
     /// customText (a free phrase after "to"). Narrates "Bob orders Nina to <text>." (DirectNarration when the scene
     /// has the player or the player controls an actor of it, else DirectNarration_Optional), runs the target's

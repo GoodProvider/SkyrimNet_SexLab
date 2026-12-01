@@ -28,7 +28,8 @@ These files live in `SKSE/Plugins/SkyrimNet_SexLab/`, next to `group_tags.json`:
 - **Overlapping clusters merge.** If a member appears in two clusters, the clusters are merged and the SKSE log gets a warning.
 - **Missing or malformed files** make that mode behave like `none` (literal tags). The SKSE log gets a warning.
 - **Never cluster Devious Devices restraint tags together** (`yoke`, `armbinder`, `hogtied`). Worn-device tags (`AppendMatchingTags`) must match literally so the chosen animation suits the device.
-- **Never cluster `hug` with `cuddling`.** `resolved == "hug"` triggers the hug idle in `SkyrimNet_SexLab_Actions.psc`.
+- **Never cluster `hug` with `cuddling`.** `resolved == "hug"` triggers the hug idle in `SkyrimNet_SexLab_Actions.psc`. The same goes for `cuddle_tags.json`.
+- The broad `cuddling` cluster also holds `cuddles`, `spooning`, `spoon`, `snuggle`, `snuggling`, `snuggles` (2026-11-30); strict keeps `cuddling` = `cuddle`.
 
 ## Reload
 
@@ -94,9 +95,17 @@ All tag-based selection in `SkyrimNet_SexLab_Scene_Creator.psc` goes through `Se
 
 - Papyrus queries (`AnimDb_QueryTopNAnims` with `_form_ids`) suppress `necro` themselves when nobody in the cast is dead and the query doesn't ask for `necro` in its must / any tags (`AnimationDB::SuppressUnlessDead`). This covers the Scene Creator's own query, the end-list picks and the mid-scene switch.
 
-## Name words (`necro`, `restrained`)
+## Derived `cuddle` tag (`cuddle_tags.json`)
 
-For `necro` and `restrained` only, a listed word also counts when it is a whole word of the animation's name or registry: split at non-letters and at a lower-to-upper case change (`FB_NecroFemDomCow` → `fb necro fem dom cow`, `FB_BoundFemCowGirl` → `… bound …`). Many SLAL packs name the act without tagging it. `sexual` and `rape` stay tag-only.
+`SKSE/Plugins/SkyrimNet_SexLab/cuddle_tags.json` works the same way (2026-11-30): AnimDB adds the tag `cuddle` to every animation with any listed tag (`cuddle`, `cuddling`, `cuddles`, `spooning`, `spoon`, `snuggle`, `snuggling`, `snuggles`, `cuddlefrombehind`, `lappillow`) or a whole name word that is one. It is stored on the row, so it matches whatever the synonyms pulldown says. The **cuddle** fixed word in the animation row filters on it, and the Intent pulldown's **cuddle** pick turns it white. Never add `hug`.
+
+## Derived `loving` tag (`loving_tags.json`)
+
+`SKSE/Plugins/SkyrimNet_SexLab/loving_tags.json` works the same way (2026-11-30): AnimDB adds the tag `loving` to every animation with any listed tag (`loving`, `romance`, `romantic`, `lovemaking`, `sensual`, `intimate`, `passionate`, `lovingkiss`) or a whole name word that is one. SexLab's built-in packs tag their romantic animations `Loving`. The **loving** fixed word (between cuddle and bound) filters on it. It has no Intent option, and the cuddle pick leaves it alone. The broad `loving` synonym cluster holds the same words except `lovingkiss`, which stays in `kissing`.
+
+## Name words (`necro`, `restrained`, `cuddle`, `loving`)
+
+For `necro`, `restrained`, `cuddle` and `loving` only, a listed word also counts when it is a whole word of the animation's name or registry: split at non-letters and at a lower-to-upper case change (`FB_NecroFemDomCow` → `fb necro fem dom cow`, `FB_BoundFemCowGirl` → `… bound …`). Many SLAL packs name the act without tagging it. `sexual` and `rape` stay tag-only.
 
 ## Derived `restrained` tag (`restraint_tags.json`)
 

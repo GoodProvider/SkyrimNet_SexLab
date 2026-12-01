@@ -617,6 +617,16 @@ namespace PapyrusBindings_WebUI
         WebUI_Visibility_Show(false);
     }
 
+    // The reason picker mod's answer (OrgasmEngine::SetReasonPicker): reopen the Punish panel on its kept values with
+    // this reason ("" = unchanged; a reason the object does not hold shows as a custom one).
+    void Punish_Reopen(RE::StaticFunctionTag*, RE::BSFixedString reason)
+    {
+        const std::string why = reason.c_str() ? reason.c_str() : "";
+        webui_log::info("Punish_Reopen reason='{}'", why);
+        WebUI_Invoke("reopenPunishPanel(" + SafeDump(nlohmann::json{ { "reason", why } }) + ");");
+        WebUI_Visibility_Show(false);
+    }
+
     void SceneCreator_Open(RE::StaticFunctionTag*, RE::BSFixedString state_json)
     {
         webui_log::info("SceneCreator_Open");
@@ -2067,6 +2077,7 @@ namespace PapyrusBindings_WebUI
         a_vm->RegisterFunction("Sex_Menu_Open", scriptName, Sex_Menu_Open);
         a_vm->RegisterFunction("YesNo_Open", scriptName, YesNo_Open);
         a_vm->RegisterFunction("Choice_Open", scriptName, Choice_Open);
+        a_vm->RegisterFunction("Punish_Reopen", scriptName, Punish_Reopen);
         a_vm->RegisterFunction("SceneCreator_Open", scriptName, SceneCreator_Open);
         a_vm->RegisterFunction("SceneCreator_Configure", scriptName, SceneCreator_Configure);
         a_vm->RegisterFunction("Bondage_Configure", scriptName, Bondage_Configure);

@@ -423,6 +423,7 @@ namespace Hud
                     { "isPlayer", player && id == player->GetFormID() }, { "spells", std::move(spells) },
                     { "requests", std::move(requests) }, { "reasons", OrgasmEngine::GetPunishReasons(id) },
                     { "currentReason", OrgasmEngine::GetCurrentStrategyReason(id) },
+                    { "reasonPicker", !OrgasmEngine::GetReasonPicker(id).empty() },
                     { "firstTimes", OrgasmEngine::GetFirstTimes(id) } });
             }
             nlohmann::json cfg;

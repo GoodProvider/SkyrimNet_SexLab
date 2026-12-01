@@ -5087,7 +5087,13 @@ String Function LastStage_PickRegistry()
         endif
         return LastStage_QueryPreferOrgasm(act, cast, "oral", other, omode)
     endif
-    return LastStage_QueryPreferOrgasm(act, cast, "", "", LastStage_OrgasmMode(list_index))
+    String omode_line = LastStage_OrgasmMode(list_index)
+    String picked_line = LastStage_QueryPreferOrgasm(act, cast, "", "", omode_line)
+    if picked_line == "" && act == "cuddle"
+        ; No cuddle-tagged animation for this cast: the older, wider non-sexual filter.
+        picked_line = LastStage_QueryPreferOrgasm("cuddle_wide", cast, "", "", omode_line)
+    endif
+    return picked_line
 EndFunction
 
 ; Who the line's animation should have orgasm (the AnimDB `_orgasm` filter): "none" for cuddle; oral and clean
@@ -5197,6 +5203,18 @@ String Function LastStage_Query(String act, Actor[] cast, String oral_tag, Strin
     JMap.setInt(filter, "_intersex", intersex_count)
     int suppress = JArray.object()
     if act == "cuddle"
+        ; The Intent pulldown's cuddle pick (index.html scApplyIntent): the derived cuddle tag (cuddle_tags.json), with
+        ; sexual and SC_CUDDLE_SUPPRESS off. Nothing found: cuddle_wide (LastStage_PickRegistry).
+        int must_cuddle = JArray.object()
+        LastStage_AddStr(must_cuddle, "cuddle")
+        JMap.setObj(filter, "_must_tags", must_cuddle)
+        LastStage_AddStr(suppress, "sexual")
+        LastStage_AddStr(suppress, "restrained")
+        LastStage_AddStr(suppress, "rape")
+        LastStage_AddStr(suppress, "necro")
+        LastStage_AddStr(suppress, "aggressive")
+        LastStage_AddStr(suppress, "spanking")
+    elseif act == "cuddle_wide"
         JMap.setStr(filter, "_setting", "nonsexual")
         LastStage_AddStr(suppress, "sexual")
         LastStage_AddStr(suppress, "spanking")
@@ -5318,16 +5336,8 @@ String Function LastStage_PresetJson()
     int require_all = 0
     String act = LastStage_Act(list_index)
     if act == "cuddle"
-        LastStage_AddStr(any, "cuddling")
-        LastStage_AddStr(any, "hug")
-        LastStage_AddStr(any, "spooning")
-        LastStage_AddStr(any, "kissing")
-        LastStage_AddStr(any, "headpat")
-        LastStage_AddStr(any, "handholding")
-        LastStage_AddStr(any, "lappillow")
-        LastStage_AddStr(suppress, "sexual")
-        LastStage_AddStr(suppress, "spanking")
-        LastStage_AddStr(suppress, "aggressive")
+        ; The editor applies the Intent pulldown's cuddle pick (index.html deApplyListPreset): its words, not a list here.
+        JMap.setStr(obj, "intent", "cuddle")
     elseif act == "vaginal" || act == "anal"
         LastStage_AddStr(any, act)
         require_all = 1
@@ -10472,6 +10482,12 @@ Function ApplyWebUICommit(int obj)
                 PPlus_BeginActorChange()
                 thread.ChangeActors(next)
                 return
+            elseif !same && next.length == 2 && cn == 2 && cur.Find(next[0]) >= 0 && cur.Find(next[1]) >= 0
+                ; Same two actors, swapped: SexLab 1.6x ChangeActors with the same cast only realigns, and its aliases
+                ; can lose their markers under it (null MarkerRef in Snap crashed SexLabUtil, 2026-11-30). Swap as
+                ; PgUp / PgDn does. A creature pair can't swap (ChangePositions is a no-op): keep the order.
+                bool swapped = LastStage_ApplyOrder(next)
+                Trace("ApplyWebUICommit", "swap via ChangePositions ok:"+swapped+" pos0:"+GetDisplayName(thread.Positions[0]))
             elseif !same
                 Trace("ApplyWebUICommit", "ChangeActors (SexLab restarts at stage 1) stage:"+thread.Stage)
                 thread.ChangeActors(next)

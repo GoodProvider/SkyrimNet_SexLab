@@ -225,6 +225,7 @@ namespace OrgasmEngine
             bool autoPlay = false;
             bool playerDriven = false;
             std::vector<PunishRecord> reasons;  // punishment reasons held (last kPunishKept), oldest first
+            std::string reasonPicker;           // SetReasonPicker: mod event the Punish panel's reason button sends
             std::int32_t punishRejects = 0;     // punishments refused in a row (LLM answers only). Not saved.
             // This scene is the actor's first vaginal / anal (SetFirstTimes, Lover's Ledger). Sticky for the
             // scene. Not saved.
@@ -5219,6 +5220,21 @@ namespace OrgasmEngine
         std::lock_guard lock(g_lock);
         const auto it = g_actors.find(target);
         return it != g_actors.end() && SceneOf(it->second) ? CurrentStrategyReason(it->second) : std::string{};
+    }
+
+    void SetReasonPicker(RE::Actor* target, const std::string& modEvent)
+    {
+        std::lock_guard lock(g_lock);
+        if (auto* st = Find(target); st && SceneOf(*st)) {
+            st->reasonPicker = Trimmed(modEvent);
+        }
+    }
+
+    std::string GetReasonPicker(RE::FormID target)
+    {
+        std::lock_guard lock(g_lock);
+        const auto it = g_actors.find(target);
+        return it != g_actors.end() && SceneOf(it->second) ? it->second.reasonPicker : std::string{};
     }
 
     void AddPunishReason(RE::Actor* by, RE::Actor* target, const std::string& reason)
