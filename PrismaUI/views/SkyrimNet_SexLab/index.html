@@ -10065,7 +10065,6 @@
         // "no reason". Nothing picked yet: the first listed one.
         function punishRenderReason() {
             const t = punishObject();
-            if (t && t.reasonPicker) { punishRenderReasonButton(t); return; }
             const held = ((t && t.reasons) || []).slice();
             const reasons = held.slice();
             if (PUNISH.reason && PUNISH.reason !== PUNISH_NO_REASON && !held.includes(PUNISH.reason)) {
@@ -10079,6 +10078,13 @@
             host.appendChild(createPulldown(labels, PUNISH.reason, (_, i) => {
                 if (i === labels.length - 1) {
                     punishRenderReason();
+                    // Another mod picks this object's custom reason (OrgasmEngine::SetReasonPicker, SkyrimNet_DOM's wheel):
+                    // keep the panel's values, hide it and ask the mod, which reopens it (reopenPunishPanel).
+                    if (t && t.reasonPicker && typeof window.onPunishReasonPick === 'function') {
+                        punishRemember();
+                        window.onPunishReasonPick(JSON.stringify({ object: t.id }));
+                        return;
+                    }
                     punishReasonDialogOpen();
                     return;
                 }
@@ -10088,28 +10094,7 @@
             }));
         }
 
-        // Another mod picks this object's reason (OrgasmEngine::SetReasonPicker, SkyrimNet_DOM's wheel): a button instead of
-        // the pulldown. It keeps the panel's values, hides the panel and asks the mod, which reopens it (reopenPunishPanel).
-        function punishRenderReasonButton(t) {
-            if (!PUNISH.reason) PUNISH.reason = (t.reasons && t.reasons[0]) || PUNISH_NO_REASON;
-            const host = document.getElementById('punish-reason');
-            host.innerHTML = '';
-            const root = document.createElement('div');
-            root.className = 'pulldown';
-            const valueEl = document.createElement('div');
-            valueEl.className = 'pulldown-value';
-            valueEl.textContent = PUNISH.reason + ' \u25B8';
-            root.appendChild(valueEl);
-            root.onclick = (e) => {
-                e.stopPropagation();
-                punishRemember();
-                if (typeof window.onPunishReasonPick === 'function')
-                    window.onPunishReasonPick(JSON.stringify({ object: t.id }));
-            };
-            host.appendChild(root);
-        }
-
-        // Punish_Reopen: the panel again on the values kept when the reason button hid it, with the picked reason ("" keeps it).
+        // Punish_Reopen: the panel again on the values kept when the custom entry hid it, with the picked reason ("" keeps it).
         function reopenPunishPanel(r) {
             if (!PUNISH_CFG) return;
             const reason = String((r && r.reason) || '');

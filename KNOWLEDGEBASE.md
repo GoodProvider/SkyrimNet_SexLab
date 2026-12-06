@@ -1,5 +1,21 @@
 # Knowledgebase
 
+## Late StageStart re-began an ended engine scene (2026-12-06, built, untested in game)
+
+Record: [checkpoints/2026-12-01-orgasm-seed-cap-handoff/checkpoint-02.md](checkpoints/2026-12-01-orgasm-seed-cap-handoff/checkpoint-02.md).
+
+- **Symptom:** at 09:50:05 `AnimationEnd` (thread in `Advancing`, stage 4) ran `EndScene`. A StageStart already in flight then called `Engine_BeginScene`, which began scene 0 again with the end-of-scene SexLab enjoyment (Coralyn 109 → 100, Bob 93). Both orgasmed on the next tick. Coralyn is a DOM slave and fired under engine rules, because `SetDomSlave` came 0.1 s after `BeginScene`.
+- **Fix:** `Scene.engine_ended` blocks `Engine_BeginScene` after `AnimationEnd`. The engine's `kStartGrace` (1 s) also skips a fresh scene's tick so the per-actor flags arrive first.
+
+## Aroused player orgasmed seconds into the scene (2026-12-01, verified in game 2026-12-06)
+
+Record: [checkpoints/2026-12-01-orgasm-seed-cap-handoff/checkpoint-01.md](checkpoints/2026-12-01-orgasm-seed-cap-handoff/checkpoint-01.md).
+
+- **Symptom:** Bob (player, DOM master, not a slave) raped Nia (DOM slave) and orgasmed about 11 s after `BeginScene`, at stage 1/5. The calibrated rate was 1.706/s, with a 58.6 s target.
+- **Not DOM:** only Nia logged `dom slave on`. Bob was on normal engine rules.
+- **Cause:** `Engine_BeginScene` seeds the engine with `actorAlias.GetEnjoyment()`. SexLab P+ derives BaseEnjoyment from arousal (Bob: 79), and `BeginScene` clamped only to 0–100, so Bob started 13 points from the orgasm.
+- **Fix:** `sexlab.enjoyment.seed_max` (default 25) caps the seed in `BeginScene`. The log line is now `jitter … seed X (sexlab Y)`.
+
 ## P+ scenes got none of the shipped descriptions (2026-11-29, built, untested in game)
 
 Record: [checkpoints/2026-11-29-p-no-descriptions/01-checkpoint.md](checkpoints/2026-11-29-p-no-descriptions/01-checkpoint.md).

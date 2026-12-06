@@ -54,6 +54,9 @@ namespace OrgasmEngine
         constexpr float kDomStepShare = 0.1f;       // DOM slave: step roll share of one full DOM roll
         constexpr float kRegenFloor = -10.0f;       // Sex is hard work: regen floor; a non-victim here ends the scene
         constexpr double kUntimedGrace = 10.0;      // NPC steps start this long after BeginScene without timers
+        // No tick work (gain, orgasm tests, gate) this long after a fresh BeginScene: Papyrus sends SetDomSlave /
+        // SetSceneBlocked about 0.1 s after it, and a seed at 100 fired the DOM slave before (2026-12-06 log).
+        constexpr double kStartGrace = 1.0;
         constexpr double kPressTick = 1.0;          // NPC strategy: seconds between bursts of presses
         constexpr int kPressMin = 5;                // NPC strategy: presses per burst, random kPressMin..kPressMax
         constexpr int kPressMax = 10;
@@ -90,7 +93,8 @@ namespace OrgasmEngine
             float magickaCost = 8.0f;
             float edgeSeconds = 4.0f;
             float randomBonus = 10.0f;
-            float groupJoin = 85.0f;       // someone orgasmed: others at this enjoyment or more join outright
+            float seedMax = 25.0f;  // BeginScene: cap on the SexLab starting enjoyment (arousal-derived)
+            float groupJoin = 85.0f;      // someone orgasmed: others at this enjoyment or more join outright
             float groupJoinFinal = 90.0f;  // gate pass: others at this enjoyment or more rush with the passers
             float stageSpike = 5.0f;  // enjoyment added on each stage advance
             bool gate = true;         // orgasm roll just before the final stage
@@ -299,6 +303,7 @@ namespace OrgasmEngine
             bool exhaustedSent = false;  // a non-victim gave out (regen at kRegenFloor): scene end sent
             float regenRate = 0.0f;      // regen points lost per second (ApplyStageTimers); 0: regenDecay. Not saved.
             double beganAt = 0.0;        // Now() at the first BeginScene (untimed NPC step grace). Not saved.
+            bool startGraceLogged = false;  // kStartGrace held someone at orgasm level (log once). Not saved.
             // Strategy decisions (StrategyDecision): generation changes with the roster, so a late answer for
             // an older roster (or a reused sid) is dropped. decisionsStarted: scene-start decisions sent.
             std::uint64_t generation = 0;
@@ -2451,6 +2456,19 @@ namespace OrgasmEngine
                         continue;
                     }
                     sc.staleSince = 0.0;
+                    if (now - sc.beganAt < kStartGrace) {
+                        if (!sc.startGraceLogged) {
+                            for (const auto id : sc.actors) {
+                                if (const auto at = g_actors.find(id);
+                                    at != g_actors.end() && at->second.enjoyment >= g_settings.groupJoin) {
+                                    sc.startGraceLogged = true;
+                                    webui_log::info("OrgasmEngine: scene {} start grace holds {:#x} at {:.1f}", sid, id,
+                                        at->second.enjoyment);
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     // Ready for NPC steps (StrategyStep's rule): the decision model picks every NPC's opening
                     // strategy now, replacing the role defaults.
                     if (!sc.decisionsStarted && g_settings.miniGame &&
@@ -3127,6 +3145,7 @@ namespace OrgasmEngine
         s.victimRate = GetConfigFloat("sexlab.enjoyment.victim_mult", 0.3f);
         s.jitterMin = GetConfigFloat("sexlab.enjoyment.jitter_min", 0.95f);
         s.jitterMax = std::max(s.jitterMin, GetConfigFloat("sexlab.enjoyment.jitter_max", 1.1f));
+        s.seedMax = std::clamp(GetConfigFloat("sexlab.enjoyment.seed_max", 25.0f), 0.0f, kMaxEnjoyment);
         s.domArousalScale = GetConfigFloat("sexlab.dom.arousal_scale", 0.2f);
         s.domArousalScalePlayer = GetConfigFloat("sexlab.dom.arousal_scale_player", 0.2f);
         s.arouseAmount = std::max(0.0f, GetConfigFloat("sexlab.minigame.arouse_amount", 2.4f));
@@ -3173,9 +3192,10 @@ namespace OrgasmEngine
             g_ratesOverridden = false;
         }
         webui_log::info(
-            "OrgasmEngine: config minigame={} role mults={}/{}/{} jitter={}-{} dom scale={}/{} arouse={} calm={} "
-            "cost={}/{} edge={}s random={} group_join={} group_join_final={} stage_spike={} gate={} gate_lead={}",
-            s.miniGame, s.passiveRate, s.aggressorRate, s.victimRate, s.jitterMin, s.jitterMax, s.domArousalScale,
+            "OrgasmEngine: config minigame={} role mults={}/{}/{} jitter={}-{} seed_max={} dom scale={}/{} arouse={} "
+            "calm={} cost={}/{} edge={}s random={} group_join={} group_join_final={} stage_spike={} gate={} gate_lead={}",
+            s.miniGame, s.passiveRate, s.aggressorRate, s.victimRate, s.jitterMin, s.jitterMax, s.seedMax,
+            s.domArousalScale,
             s.domArousalScalePlayer, s.arouseAmount, s.calmAmount, s.staminaCost, s.magickaCost, s.edgeSeconds,
             s.randomBonus, s.groupJoin, s.groupJoinFinal, s.stageSpike, s.gate, s.gateLeadDefault);
         webui_log::info("OrgasmEngine: config engine_off={} mode={} bonus scale={} clamp={} together_k={} minigame_bonus={} npc "
@@ -3245,10 +3265,15 @@ namespace OrgasmEngine
             st.cooldown = OrgasmCooldown(a);
             if (inserted) {
                 newcomers.push_back(id);
-                st.enjoyment = std::clamp(i < seeds.size() ? seeds[i] : 0.0f, 0.0f, kMaxEnjoyment);
+                // SexLab's starting enjoyment comes from arousal (P+ BaseEnjoyment): an aroused actor can start near
+                // 80 and orgasm in seconds (2026-12-01 log: player seeded 79, came at stage 1/5). Capped by seed_max.
+                // DOM slaves are reset from DOM's level (SetDomMeter).
+                const float sexlabSeed = i < seeds.size() ? seeds[i] : 0.0f;
+                st.enjoyment = std::clamp(sexlabSeed, 0.0f, std::min(kMaxEnjoyment, g_settings.seedMax));
                 std::uniform_real_distribution<float> jitter(g_settings.jitterMin, g_settings.jitterMax);
                 st.jitter = jitter(g_rng);
-                webui_log::info("OrgasmEngine: {:#x} jitter {:.3f}", id, st.jitter);
+                webui_log::info("OrgasmEngine: {:#x} jitter {:.3f} seed {:.1f} (sexlab {:.1f})", id, st.jitter,
+                    st.enjoyment, sexlabSeed);
             }
         }
         // Actors that left the scene.

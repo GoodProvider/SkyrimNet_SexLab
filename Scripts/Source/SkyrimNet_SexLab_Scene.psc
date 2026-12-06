@@ -458,6 +458,7 @@ Bool Function Setup(SkyrimNet_SexLab_Scene_Creator creator)
         DbgEnter("Setup")
     endif
     AnimIntent_Clear()
+    engine_ended = false
     Bool links_ok = Setup_CheckLinks()
     if !links_ok
         DbgReturn("Setup", "False")
@@ -754,6 +755,7 @@ EndFunction
 ; AlignActors must not tear down; only Release owns resource cleanup.
 Function Release()
     DbgEnter("Release")
+    engine_ended = false
     SkyrimNet_SexLab_Decorators.Threads_Remove(sid)
     UnregisterForUpdate()
     ClearStyleLevel()
@@ -2042,6 +2044,12 @@ EndFunction
 ; Registers (or re-syncs) this scene with the engine. Re-entrant: the engine keeps existing actors' state.
 Function Engine_BeginScene()
     if thread == None || !thread.Positions
+        return
+    endif
+    ; A StageStart racing AnimationEnd re-began the ended engine scene with the end-of-scene enjoyment (2026-12-06
+    ; log: seeds 100 / 93, both orgasmed on the next tick, the DOM slave before SetDomSlave). Setup / Release clear it.
+    if engine_ended
+        Trace("Engine_BeginScene", "--- skipped: scene ended")
         return
     endif
     ; sexlab.enjoyment.engine_disabled: SexLab's own trigger decides orgasms again.
@@ -6706,6 +6714,8 @@ EndFunction
 ; and re-adding the full gap every tick grew exposure without bound.
 slaFrameworkScr sla_fw = None
 bool sla_checked = false
+; Set by AnimationEnd once OrgasmEngine.EndScene ran; Engine_BeginScene then ignores late StageStarts.
+bool engine_ended = false
 
 Function Arousal_Floor(Actor akActor, int enjoyment, int obj = 0)
     if !sla_checked
@@ -7549,6 +7559,8 @@ Function AnimationEnd(Actor speaker=None, String stop_style="")
             SkyrimNet_SexLab_OrgasmEngine.ActionKeys_Clear(ended_actors[k])
             k -= 1
         endwhile
+        ; A StageStart already in flight must not re-begin the ended scene (Engine_BeginScene).
+        engine_ended = !is_generic
         SkyrimNet_SexLab_OrgasmEngine.EndScene(sid)
         Trace("AnimationEnd", "--- afterglow positions:"+ended_actors.length+" position_objs:"+position_objs.length+" engine_managed:"+engine_managed+" separate:"+config.SeparateOrgasms)
         int n_ended = ended_actors.length

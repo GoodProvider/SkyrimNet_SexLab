@@ -585,6 +585,15 @@ schema:
       defaultValue: 1.1
       category: "Enjoyment"
 
+    - name: "Starting enjoyment cap"
+      path: "sexlab.enjoyment.seed_max"
+      type: "float"
+      description: "Scenes start from SexLab's enjoyment (from arousal), capped at this value, so an aroused actor does not orgasm in seconds. 100 = no cap; 0 = everyone starts at 0. DOM slaves start from DOM's level instead."
+      min: 0
+      max: 100
+      defaultValue: 25
+      category: "Enjoyment"
+
     - name: "Group orgasm threshold"
       path: "sexlab.enjoyment.group_join"
       type: "float"

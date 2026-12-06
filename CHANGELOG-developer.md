@@ -4,9 +4,16 @@ Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
 ## Unreleased
 
-### Punish panel: reason picked by another mod (SkyrimNet_DOM wheel)
+### OrgasmEngine: starting enjoyment cap (tested 2026-12-06)
+- New manifest float `sexlab.enjoyment.seed_max` (default 25; `Settings::seedMax`). `BeginScene` clamps the SexLab seed (`GetEnjoyment`, arousal-derived in P+) to it, so an aroused actor no longer starts near 80 and orgasms at stage 1. Log `jitter … seed X (sexlab Y)`; the config line adds `seed_max=`. A new scene deliberately starts low: nothing carries over from the previous scene.
+
+### OrgasmEngine: late StageStart re-began an ended scene (untested)
+- `Scene.psc`: `engine_ended`, set in `AnimationEnd` just before `OrgasmEngine.EndScene` (not for the generic scene), cleared in `Setup` / `Release`. `Engine_BeginScene` returns while it is set (Trace `--- skipped: scene ended`).
+- `OrgasmEngine.cpp`: `kStartGrace` (1 s). `Tick` skips a scene for 1 s after a fresh `BeginScene` (`sc.beganAt`), so `SetDomSlave` / `SetSceneBlocked` land before any orgasm test. Log once: `scene N start grace holds 0x… at X`.
+
+### Punish panel: custom reason picked by another mod (SkyrimNet_DOM wheel)
 - `SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker(Actor, String modEvent)` (`OrgasmEngine::SetReasonPicker` / `GetReasonPicker`, kept on the actor's scene state). `Hud.cpp OnPunish` adds `reasonPicker` per actor.
-- `index.html`: `punishRenderReasonButton` replaces the reason pulldown for such an object. A click runs `punishRemember` and `window.onPunishReasonPick({object})`. `reopenPunishPanel({reason})` reopens on the kept values (`PUNISH_CFG`, `PUNISH_LAST`). A reason the object doesn't hold is a custom one.
+- `index.html` `punishRenderReason`: the reason pulldown stays. For such an object, its **custom** entry runs `punishRemember` and `window.onPunishReasonPick({object})` in place of the custom text dialog. `reopenPunishPanel({reason})` reopens on the kept values (`PUNISH_CFG`, `PUNISH_LAST`). A reason the object doesn't hold is a custom one.
 - `WebUI.cpp` listener `onPunishReasonPick`: hides the panel, sends the picker's mod event (strArg = object FormID, sender = object).
 - `SkyrimNet_SexLab_WebUI.Punish_Reopen(String reason)` (`Papyrus_WebUI.cpp`): invokes `reopenPunishPanel` and shows the WebUI.
 
