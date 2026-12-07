@@ -155,6 +155,7 @@ Function ApplyPluginConfig()
     endif
 
     ApplyRapeActions()
+    ApplyStopAction()
     ; Engine first: ApplyMiniGameActions reads the enjoyment mode from it.
     SkyrimNet_SexLab_OrgasmEngine.ReloadConfig()
     ApplyMiniGameActions()
@@ -179,6 +180,25 @@ Function ApplyRapeActions()
     SkyrimNetApi.UnregisterAction("SexLab_Masturbation_Forced")
     rape_actions_unregistered = True
     Trace("ApplyRapeActions", "unregistered rape LLM actions")
+EndFunction
+
+; "Allow NPCs to stop a scene" off: unregister SEXLAB_STOP (its eligibility can only use native decorators, so the
+; setting cannot be a condition). Turning it back on needs a save + reload, like the rape actions.
+bool stop_action_unregistered = False
+
+Function ApplyStopAction()
+    if SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "sexlab.actions.npc_stop_allowed", true)
+        if stop_action_unregistered
+            Trace("ApplyStopAction", "npc stop re-enabled; save and reload to restore SEXLAB_STOP")
+        endif
+        return
+    endif
+    if stop_action_unregistered
+        return
+    endif
+    SkyrimNetApi.UnregisterAction("SEXLAB_STOP")
+    stop_action_unregistered = True
+    Trace("ApplyStopAction", "unregistered SEXLAB_STOP")
 EndFunction
 
 ; Orgasm mini-game LLM actions (aid) exist only in the Multi-Orgasm

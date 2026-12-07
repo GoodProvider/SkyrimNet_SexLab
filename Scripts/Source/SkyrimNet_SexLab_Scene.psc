@@ -690,6 +690,7 @@ EndFunction
 ; non-victims, and clears it from any previously-tracked actor who has left the
 ; scene. Keeps victim_faction_forms holding exactly the current victims and sets
 ; the num_victims interface property. Safe to call from Setup and AlignActors.
+; Faction rank: 1 when the victim is alone in the scene, else 0 (SEXLAB_STOP.yaml).
 Function ReconcileVictimFactions()
     DbgEnter("ReconcileVictimFactions")
     if thread == None 
@@ -737,6 +738,13 @@ Function ReconcileVictimFactions()
             if thread.IsVictim(akActor) 
                 num_victims += 1 
                 akActor.AddToFaction(SkyrimNet_SexLab_Faction_Victim) 
+                ; Rank 1 = victim alone in the scene (solo forced masturbation), 0 = victim with others.
+                ; SEXLAB_STOP is eligible at rank != 0: nobody else is there to stop a solo scene.
+                if num_actors == 1
+                    akActor.SetFactionRank(SkyrimNet_SexLab_Faction_Victim, 1)
+                else
+                    akActor.SetFactionRank(SkyrimNet_SexLab_Faction_Victim, 0)
+                endif
                 if SNSL_JArray.findForm(victim_faction_forms, akActor) < 0
                     SNSL_JArray.addForm(victim_faction_forms, akActor)
                 endif

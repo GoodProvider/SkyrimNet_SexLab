@@ -241,6 +241,17 @@ namespace OrgasmEngine
         std::vector<DecisionPartner> partners;  // everyone else, SexLab position order
         std::vector<DecisionOption> options;    // only what the engine allows now
         std::vector<std::pair<std::string, RE::FormID>> slots;  // "p<slot>" -> actor (target suffixes)
+        // The order / request the actor agreed to and still follows (FinishRequest, give-in); "" for none. A change
+        // away from it needs sexlab.minigame.order_break_confidence (ApplyStrategyDecision, kHeldByOrder).
+        std::string standingKey;     // request key ("arouse_self", "arouse_p2")
+        std::string standingByName;  // who gave it
+        std::string standingText;    // its order phrase ("arouse yourself")
+        bool standingOrder = false;  // an order (else an agreed request)
+        // Dialogue decisions (StrategyDecision BuildContext): who said the line the actor's newest line answers
+        // ("Bob said to Nina: stop"). 0 for none. From the standing order's giver it releases that order; any giver
+        // whose instruction the answer changes to becomes the new standing request's giver (ApplyStrategyDecision).
+        RE::FormID instructionBy = 0;
+        std::string instructionByName;
     };
     /// False when the actor is unmanaged, not AI-driven (the player outside auto play), or not in mini-game mode.
     /// An NPC the player took control of still decides and plays.
@@ -252,11 +263,15 @@ namespace OrgasmEngine
         kDropped,        // scene ended, roster changed or mini-game off
         kLowConfidence,  // under sexlab.minigame.decision_min_confidence
         kUnknown,        // key not a strategy
+        kHeldByOrder,    // a standing order holds: under sexlab.minigame.order_break_confidence
     };
     /// Applies a decision answer key from `in` (same scene and generation, still allowed). Quiet when the key
-    /// equals the current strategy. `confidence` < 0 = not reported (no floor).
+    /// equals the current strategy. `confidence` < 0 = not reported (no floor). obeying: the key is what the actor
+    /// was just asked / ordered to take (no floor, no standing-order check). Otherwise a change away from the
+    /// actor's standing order needs sexlab.minigame.order_break_confidence (unreported = held); breaking it clears
+    /// the order and adds a "disobeyed" punish reason.
     DecisionResult ApplyStrategyDecision(RE::Actor* actor, const DecisionInput& in, const std::string& key,
-        double confidence);
+        double confidence, bool obeying = false);
     /// sexlab.minigame.decision_strategy and mini-game mode.
     bool IsStrategyDecisionEnabled();
     /// sexlab.minigame.decision_min_confidence.

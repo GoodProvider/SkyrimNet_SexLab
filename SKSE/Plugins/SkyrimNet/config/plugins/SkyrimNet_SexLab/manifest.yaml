@@ -121,7 +121,7 @@ schema:
     - name: "Allow NPCs to stop a scene"
       path: "sexlab.actions.npc_stop_allowed"
       type: "bool"
-      description: "When off, NPCs cannot use the Stop action to end a scene. The player's end-scene key and menus still work."
+      description: "When off, NPCs cannot use the Stop action to end a scene. The player's end-scene key and menus still work. Turning this back on requires a save and reload."
       defaultValue: true
       category: "Actions"
 
@@ -930,10 +930,19 @@ schema:
       defaultValue: 0.6
       category: "Mini-game"
 
+    - name: "Order break confidence"
+      path: "sexlab.minigame.order_break_confidence"
+      type: "float"
+      description: "Once an NPC agrees to an order or request (or gives in to one), it keeps that strategy as a standing order. The decision model can only move it off that strategy when at least this sure (0 to 1); breaking it makes \"<name> disobeyed <who>'s order to ...\" a punishment reason. A new order replaces it. 0 = no standing orders."
+      min: 0
+      max: 1
+      defaultValue: 0.9
+      category: "Mini-game"
+
     - name: "Maximum serial punishment rejects"
       path: "sexlab.minigame.max_serial_punishment_rejects"
       type: "int"
-      description: "How many punishments in a row an NPC can take before giving in. After one fewer refusals, the next punishment skips the decision model, and the NPC switches strategy as part of that punishment's narration (\"... . Nina switches to ...\"). A comply or a strategy change resets the count. Does not apply to DOM slaves. 0 = never."
+      description: "How many punishments in a row an NPC can take before giving in. After one fewer refusals, the next punishment skips the decision model, and the NPC switches strategy as part of that punishment's narration (\"... . Nina switches to ...\"). A comply or a strategy change resets the count; a punishment for something other than the strategy (e.g. disrespect) does not count. 0 = never."
       min: 0
       max: 10
       defaultValue: 3

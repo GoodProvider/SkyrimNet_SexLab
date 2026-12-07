@@ -4,6 +4,19 @@ Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
 ## Unreleased
 
+### 2026-12-07 session fixes (built, untested)
+- `SEXLAB_STOP`: eligibility is native only (`get_faction_rank SkyrimNet_SexLab_Faction_Victim != 0`); `Scene.ReconcileVictimFactions` sets rank 1 for a victim alone in the scene, else 0. `sexlab.actions.npc_stop_allowed` off unregisters the action (`MCM.ApplyStopAction`). It was never eligible before: SkyrimNet eligibility reads PublicAPI decorators as empty (KNOWLEDGEBASE).
+- `StrategyDecision`: dialogue decisions are deferred (`g_dialogueDeferred`, `Tick`) until the line's thought arrives or 0.75 s, so `latest_thought` is the line's own. `BuildTimeline` finds the instruction the focus's newest line answers; push adds `instruction_by`, `instruction_text`, `instruction_from_standing`; timeline lines with a target read "X said to Y: …". `DecisionInput::instructionBy` / `instructionByName`.
+- `ApplyStrategyDecision`: an instruction from the standing order's giver releases the order; a change made while answering the player's or a partner's instruction becomes a standing request from them.
+- `minigame_strategy.prompt`: `last_line` shows the instruction and the answer; follow-an-agreed-instruction rule; standing order phrase quoted.
+- `OrgasmEngine::GetPunishReasons`: the current-strategy reason is first. `index.html` `punishPreferCurrentReason` preselects it on open and on object change (`openPunishPanel(cfg, keepReason)`: the DOM reopen keeps its pick).
+- `index.html` scene creator: `SC.relaxChain` (`SC_RELAX_ORDER` rape, restrained, sexual), armed in creator mode; `scRelaxTagIfEmpty` drops the next set word to grey (touched) while the opening query is empty, before the gender downgrade. Log `[JS DEBUG] scene creator relax: no animations, dropped <tag>`.
+
+### Strategy decisions: standing orders (untested)
+- `ActorState::standingKey` / `standingBy` / `standingText` / `standingOrder`: set by `FinishRequest` on an agreed keyed request and by `GiveInLocked`; dropped when the strategy no longer matches (`StandingValidLocked`). `DecisionInput` carries them; `ApplyStrategyDecision` gains `bool obeying` and the new `DecisionResult::kHeldByOrder`. Leaving a standing order needs new manifest float `sexlab.minigame.order_break_confidence` (default 0.9, 0 = off); a break adds the reason "X disobeyed Y's order to …" (keyed, so punishing it uses the comply path). Config line adds `order_break=`.
+- `StrategyDecision::RequestAnswer(…, aboutStrategy)`: `ContinuePunish` passes `plan.strategyReason || orderKey`. A plain punishment for another reason (DOM's "showed disrespect") no longer sends `current_key`; the template's `last_line` says changing strategy will not stop it. Push adds `punish_about_strategy`, `standing_key`, `standing_by`, `standing_text`, `standing_order`; `minigame_strategy.prompt` adds a `standing_order` state.
+- `NotePunishAnswer`: such plain punishments no longer count toward `max_serial_punishment_rejects` (they forced a give-in on a slave who was obeying).
+
 ### OrgasmEngine: starting enjoyment cap (tested 2026-12-06)
 - New manifest float `sexlab.enjoyment.seed_max` (default 25; `Settings::seedMax`). `BeginScene` clamps the SexLab seed (`GetEnjoyment`, arousal-derived in P+) to it, so an aroused actor no longer starts near 80 and orgasms at stage 1. Log `jitter … seed X (sexlab Y)`; the config line adds `seed_max=`. A new scene deliberately starts low: nothing carries over from the previous scene.
 

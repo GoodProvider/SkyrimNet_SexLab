@@ -2120,7 +2120,14 @@ In a victim scene that stages by enjoyment, the primary's orgasm does not finish
 
 **Symptom:** a DOM slave told "masturbate" got SkyrimNet_SexLab's `SexLab_Masturbation_Forced`; "you may stop" never stopped it (SkyrimNet.log: only 10 eligible actions, no Stop, "No ACTION: line found"). See SkyrimNet_DOM `checkpoints/2026-11-14-masturbation-stop-bug/`.
 **Cause:** `StartScene_Nonconsensual_One` passes `victim=speaker`. `SEXLAB_STOP` required `SkyrimNet_SexLab_Faction_Victim < 0`, which assumes an aggressor NPC who can stop instead; a solo scene has none. DOM's own stop actions need `DOMActionMasturbating`, which only DOM's masturbate sets.
-**Fix:** `SEXLAB_STOP` rule 2 is `victim < 0 OR sexlab_scene_actor_count == 1`. The decorator counts positions in the actor's `g_threads` entry (0 when none). Multi-actor victim scenes are unchanged. **Rule:** every scene an action can start needs some actor who is eligible to stop it.
+**Fix (2026-11-15, did not work):** `SEXLAB_STOP` rule 2 was `victim < 0 OR sexlab_scene_actor_count == 1`. The "verified in game" above was wrong: Stop was never eligible in any archived log (see "PublicAPI decorators in action eligibility", 2026-12-07); the DOM case was ended by DOM's own stop.
+**Fix (2026-12-07, built, untested):** native conditions only. `ReconcileVictimFactions` sets the victim faction rank to 1 when the victim is alone in the scene, else 0; rule 2 is `get_faction_rank SkyrimNet_SexLab_Faction_Victim != 0` (not a victim, or alone). **Rule:** every scene an action can start needs some actor who is eligible to stop it.
+
+## PublicAPI decorators in action eligibility (2026-12-07)
+
+**Symptom:** `SEXLAB_STOP` was in 0 of 617 `ActionSurface ... eligible actions` lines across every archived log (2026-12-07 session: 0 of 95; Nia, a victim alone in a forced solo scene, told "good now stop", answered "I stop", and the user had to stop the scene by hand). Canary: `outfit_undress` (`sexlab_has_stripped_items == 0`) and `outfit_dress` (`== 1`) are also 0/617, while `sexlab_clean_cum` (`sexlab_cum_count != 0`) is 617/617, even before any scene.
+**Cause (inferred):** in SkyrimNet's action eligibility, a decorator registered with `PublicRegisterDecorator` reads as empty (actions load at 08:36:50, the decorators register at 08:36:54; no eligibility error is logged). Empty is neither 0 nor 1, so `==` always fails and `!=` always passes. Same shape as "Action eligibility cannot use Papyrus decorators".
+**Fix:** `SEXLAB_STOP` uses native `get_faction_rank` only; "Allow NPCs to stop a scene" off unregisters it (`MCM.ApplyStopAction`, like the rape actions; re-enable needs save + reload). **Open:** `outfit_dress` / `outfit_undress` (never offered) and `sexlab_clean_cum` (always offered) still use PublicAPI decorators. **Rule:** eligibility rules use native decorators (`get_faction_rank`, `is_in_faction`, `get_global_value`, …); keep `sexlab_*` decorators for prompts. Our own `ActionCatalog` evaluator (WebUI) computes them correctly, so the WebUI is no evidence that SkyrimNet sees the same.
 
 ## Papyrus turns the string "none" into "None" (2026-11-15, built, untested in game)
 

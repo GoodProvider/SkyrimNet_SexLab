@@ -12,6 +12,9 @@ parameterMapping:
   - type: dynamic
     name: style 
     description: forcefully|normally|gently
+# Native decorators only: SkyrimNet's action eligibility reads PublicAPI decorators (sexlab_*) as empty, so "==" on
+# them never passes (KNOWLEDGEBASE "PublicAPI decorators in action eligibility"). "Allow NPCs to stop a scene"
+# (sexlab.actions.npc_stop_allowed) off unregisters this action instead (SkyrimNet_SexLab_MCM.ApplyStopAction).
 eligibilityRules:
   - conditions:
       - decoratorName: get_faction_rank
@@ -20,25 +23,17 @@ eligibilityRules:
           - SexLabAnimatingFaction
         comparisonOperator: ">"
         expectedValue: 0
-      - decoratorName: sexlab_npc_stop_allowed
-        arguments:
-          - currentActor
-        comparisonOperator: "=="
-        expectedValue: 1
     logicalOperator: AND
     required: true
-  # Not a victim, OR alone in the scene (solo forced masturbation has no aggressor to stop it).
+  # Not a victim (no rank, negative), or a victim alone in the scene (rank 1, set by
+  # SkyrimNet_SexLab_Scene.ReconcileVictimFactions): solo forced masturbation has no aggressor to stop it.
+  # A victim with others is rank 0.
   - conditions:
       - decoratorName: get_faction_rank
         arguments:
           - currentActor
           - SkyrimNet_SexLab_Faction_Victim
-        comparisonOperator: "<"
+        comparisonOperator: "!="
         expectedValue: 0
-      - decoratorName: sexlab_scene_actor_count
-        arguments:
-          - currentActor
-        comparisonOperator: "=="
-        expectedValue: 1
-    logicalOperator: OR
+    logicalOperator: AND
     required: true

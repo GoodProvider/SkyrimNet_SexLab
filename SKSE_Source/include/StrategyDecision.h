@@ -30,9 +30,12 @@ namespace StrategyDecision
     /// (its next thought or line, or a timeout) and replaces the dialogue decision that reply would send; then done
     /// is called with the outcome (kDropped when no decision was made: none set up, not AI-driven, failed). done is
     /// always called exactly once, possibly before this returns. orderKey (a punishment that also orders a strategy):
-    /// the option ordered, sent as ordered_key; an answer picking it skips the confidence gate.
+    /// the option ordered, sent as ordered_key; an answer picking it skips the confidence gate. aboutStrategy false
+    /// (a punishment for something else, e.g. DOM's "showed disrespect"): current_key is not sent and the template
+    /// does not blame the current strategy.
     void RequestAnswer(RE::FormID target, const std::string& trigger, const std::string& line,
-        std::function<void(OrgasmEngine::DecisionResult)> done, const std::string& orderKey = "");
+        std::function<void(OrgasmEngine::DecisionResult)> done, const std::string& orderKey = "",
+        bool aboutStrategy = true);
     /// Game thread. Like RequestAnswer (same wait for target's reply), but then asks the decision model only whether
     /// that reply complies with one request by `by` (prompts/decisions/sexlab/minigame_comply.prompt). requestKey: the
     /// option asked for (e.g. arouse_p2), "" for a free-text request; requestText: "arouse Bob".

@@ -26,6 +26,7 @@
 extern "C" {
 extern int (*PublicGetVersion)();
 extern uint64_t (*PublicFormIDToUUID)(uint32_t formId);
+extern uint32_t (*PublicUUIDToFormID)(uint64_t uuid);
 extern uint64_t (*PublicRegisterEventCallback)(const char* eventType, std::function<void(const char*)> callback);
 extern std::string (*PublicGetRecentEvents)(uint32_t formId, int maxCount, const char* eventTypeFilter);
 extern bool (*PublicSendCustomDecisionToLLM)(const char* templateName, const char* contextJson, int maxProbabilities,
@@ -84,6 +85,7 @@ namespace StrategyDecision
             std::string trigger;
             std::string line;
             std::string orderKey;  // the follow-up's ordered option ("" for none)
+            bool aboutStrategy = true;  // the follow-up's punishment is about the strategy (current_key shown)
             Done active;  // the in-flight request's
             Done done;    // the follow-up's
         };
@@ -113,6 +115,7 @@ namespace StrategyDecision
             std::string trigger;
             std::string line;
             std::string orderKey;
+            bool aboutStrategy = true;  // a punishment for the strategy (else e.g. DOM's "showed disrespect")
             Done done;
             double since = 0.0;
             double thoughtAt = -1.0;
@@ -136,6 +139,17 @@ namespace StrategyDecision
             double at = 0.0;
         };
         std::unordered_map<RE::FormID, Thought> g_lastThought;
+
+        // Game thread. A spoken line's dialogue decision waits for that line's inline thought: SkyrimNet commits
+        // the dialogue event before the thought, so sent at once it carried the previous line's thought
+        // (2026-12-07). Tick sends it when a thought newer than the line arrives, or after kDialogueSettle.
+        constexpr double kDialogueSettle = 0.75;
+        struct DeferredLine
+        {
+            std::string line;
+            double at = 0.0;
+        };
+        std::unordered_map<RE::FormID, DeferredLine> g_dialogueDeferred;
         // npc_thoughts callback registered. Then only a thought (or the timeout) counts as the reply: a dialogue event
         // fires when speech completes and may belong to an earlier line.
         bool g_thoughtsOn = false;
@@ -203,14 +217,17 @@ namespace StrategyDecision
 
         // "kiss me *bob leans in*" by Bob -> "Bob said: kiss me", "Bob leans in." (order kept; a *...* span is
         // narration, the rest is speech).
-        void SplitSpeech(const std::string& speaker, const std::string& text, std::vector<std::string>& out)
+        // listener (optional): "Bob said to Nina: ..." for a line addressed to someone.
+        void SplitSpeech(const std::string& speaker, const std::string& text, std::vector<std::string>& out,
+            const std::string& listener = {})
         {
+            const std::string said = listener.empty() || listener == speaker ? " said: " : " said to " + listener + ": ";
             std::size_t pos = 0;
             while (pos < text.size()) {
                 const auto open = text.find('*', pos);
                 const std::string spoken = Trim(text.substr(pos, open == std::string::npos ? open : open - pos));
                 if (!spoken.empty()) {
-                    out.push_back((speaker.empty() ? std::string("Someone") : speaker) + " said: " + spoken);
+                    out.push_back((speaker.empty() ? std::string("Someone") : speaker) + said + spoken);
                 }
                 if (open == std::string::npos) {
                     break;
@@ -249,10 +266,21 @@ namespace StrategyDecision
             return Trim(e.value("text", std::string{}));
         }
 
-        // The focus actor's recent events as one timeline, oldest first, one line each: speech ("Bob said: ..."),
-        // thoughts ("Nina thought: ..."), direct narrations and other events as their text. Narration inside
-        // speech is pulled out into its own line. latestThought (optional): the focus actor's newest thought.
-        std::vector<std::string> BuildTimeline(const OrgasmEngine::DecisionInput& in, std::string* latestThought = nullptr)
+        // The line someone else said to the focus actor right before the focus actor's newest line (what that line
+        // answers): "Bob" 0x14 "stop now". Empty when the newest line answers nobody (BuildTimeline).
+        struct Instruction
+        {
+            RE::FormID by = 0;
+            std::string byName;
+            std::string text;
+        };
+
+        // The focus actor's recent events as one timeline, oldest first, one line each: speech ("Bob said: ...",
+        // "Bob said to Nina: ..."), thoughts ("Nina thought: ..."), direct narrations and other events as their
+        // text. Narration inside speech is pulled out into its own line. latestThought (optional): the focus actor's
+        // newest thought. instruction (optional): see Instruction.
+        std::vector<std::string> BuildTimeline(const OrgasmEngine::DecisionInput& in, std::string* latestThought = nullptr,
+            Instruction* instruction = nullptr)
         {
             std::vector<std::string> out;
             if (!PublicGetRecentEvents) {
@@ -275,6 +303,10 @@ namespace StrategyDecision
             std::stable_sort(list.begin(), list.end(), [](const nlohmann::json& a, const nlohmann::json& b) {
                 return a.value("gameTime", 0.0) < b.value("gameTime", 0.0);
             });
+            // Instruction: walking oldest first, the last line to the focus actor from someone else; the focus
+            // actor's own line ends the wait for an answer (answered) and a later line to them starts a new one.
+            Instruction pending;
+            Instruction answered;
             for (const auto& e : list) {
                 if (!e.is_object()) {
                     continue;
@@ -287,7 +319,21 @@ namespace StrategyDecision
                     continue;
                 }
                 if (type.rfind("dialogue", 0) == 0) {
-                    SplitSpeech(who, text, out);
+                    const std::string to = e.value("targetActorName", std::string{});
+                    SplitSpeech(who, text, out, to);
+                    if (who == in.name) {
+                        answered = std::move(pending);
+                        pending = {};
+                    } else if (!to.empty() && to == in.name && !who.empty()) {
+                        pending.byName = who;
+                        pending.text = text;
+                        pending.by = 0;
+                        if (PublicUUIDToFormID && e.contains("originatingActor") && e["originatingActor"].is_number()) {
+                            pending.by = PublicUUIDToFormID(e["originatingActor"].get<std::uint64_t>());
+                        }
+                    } else if (!who.empty()) {
+                        pending = {};  // someone else spoke in between: the focus actor answers that, if anything
+                    }
                 } else if (type == "npc_thoughts") {
                     if (who == in.name) {  // other actors' thoughts (telepathy) are not this actor's
                         out.push_back(who + " thought: " + text);
@@ -302,11 +348,15 @@ namespace StrategyDecision
             if (out.size() > static_cast<std::size_t>(kTimelineLines)) {
                 out.erase(out.begin(), out.end() - kTimelineLines);
             }
+            if (instruction) {
+                *instruction = std::move(answered);
+            }
             return out;
         }
 
-        nlohmann::json BuildContext(const OrgasmEngine::DecisionInput& in, RE::Actor* focus, const std::string& trigger,
-            const std::string& line, const std::string& orderKey)
+        // in.instructionBy / instructionByName are filled here (dialogue only) for ApplyStrategyDecision.
+        nlohmann::json BuildContext(OrgasmEngine::DecisionInput& in, RE::Actor* focus, const std::string& trigger,
+            const std::string& line, const std::string& orderKey, bool aboutStrategy = true)
         {
             nlohmann::json ctx;
             ctx["trigger"] = trigger;
@@ -318,15 +368,29 @@ namespace StrategyDecision
             ctx["orgasms"] = in.orgasms;
             ctx["expects_orgasm"] = in.expectsOrgasm;
             std::string thought;
-            ctx["timeline"] = BuildTimeline(in, &thought);
+            Instruction said;
+            ctx["timeline"] = BuildTimeline(in, &thought, trigger == "dialogue" ? &said : nullptr);
+            in.instructionBy = said.by;
+            in.instructionByName = said.byName;
+            ctx["instruction_by"] = said.byName;
+            ctx["instruction_text"] = said.text;
+            // The giver of the standing order said it: a new instruction from them replaces the order.
+            ctx["instruction_from_standing"] = !said.byName.empty() && said.byName == in.standingByName;
             // The newest thought weighs most: the one the event callback caught (fresh), else the timeline's newest.
             if (const auto t = g_lastThought.find(in.id);
                 t != g_lastThought.end() && !t->second.text.empty() && Seconds() - t->second.at <= kThoughtFresh) {
                 thought = t->second.text;
             }
             ctx["latest_thought"] = Trim(thought);
-            // A punishment is about what the actor is doing now: only then is the current strategy shown.
-            ctx["current_key"] = trigger == "punished" ? in.currentOption : std::string{};
+            // A punishment for what the actor is doing now: only then is the current strategy shown. A punishment
+            // for something else (DOM's "showed disrespect") must not read as one for the strategy.
+            ctx["current_key"] = trigger == "punished" && aboutStrategy ? in.currentOption : std::string{};
+            ctx["punish_about_strategy"] = trigger == "punished" && aboutStrategy;
+            // The order / request the actor agreed to and still follows (all triggers); "" for none.
+            ctx["standing_key"] = in.standingKey;
+            ctx["standing_by"] = in.standingByName;
+            ctx["standing_text"] = in.standingText;
+            ctx["standing_order"] = in.standingOrder;
             // Always set: the template reads it for every trigger.
             ctx["ordered_key"] = orderKey;
             auto partners = nlohmann::json::array();
@@ -346,15 +410,15 @@ namespace StrategyDecision
         }
 
         void Request(RE::FormID id, const std::string& trigger, const std::string& line, Done done = {},
-            const std::string& orderKey = "");
+            const std::string& orderKey = "", bool aboutStrategy = true);
 
         // Game thread. Applies a strategy answer.
         OrgasmEngine::DecisionResult ApplyStrategyAnswer(RE::FormID id, const OrgasmEngine::DecisionInput& in,
-            const std::string& key, double confidence)
+            const std::string& key, double confidence, bool obeying = false)
         {
             using R = OrgasmEngine::DecisionResult;
             RE::Actor* actor = RE::TESForm::LookupByID<RE::Actor>(id);
-            return actor && !key.empty() ? OrgasmEngine::ApplyStrategyDecision(actor, in, key, confidence)
+            return actor && !key.empty() ? OrgasmEngine::ApplyStrategyDecision(actor, in, key, confidence, obeying)
                                          : R::kDropped;
         }
 
@@ -366,6 +430,7 @@ namespace StrategyDecision
                    : result == R::kKept          ? "kept"
                    : result == R::kLowConfidence ? "low confidence, kept current"
                    : result == R::kUnknown       ? "unknown key"
+                   : result == R::kHeldByOrder   ? "held by standing order"
                                                  : "dropped: scene ended or roster changed";
         }
 
@@ -428,7 +493,7 @@ namespace StrategyDecision
             } else {
                 // Obeying an order is never too unsure to count: the gate only guards the actor's own changes.
                 const bool obeys = !orderKey.empty() && key == orderKey;
-                result = ApplyStrategyAnswer(id, *in, key, obeys ? -1.0 : confidence);
+                result = ApplyStrategyAnswer(id, *in, key, obeys ? -1.0 : confidence, obeys);
                 if (result == R::kChanged && sentTrigger != "dialogue") {
                     g_holdUntil[id] = Seconds() + kHoldSeconds;
                 }
@@ -440,11 +505,12 @@ namespace StrategyDecision
                 const std::string trigger = p.trigger;
                 const std::string next = p.line;
                 const std::string nextOrder = p.orderKey;
+                const bool nextAbout = p.aboutStrategy;
                 Done queued = std::exchange(p.done, nullptr);
                 if (done) {
                     done(result);
                 }
-                Request(id, trigger, next, std::move(queued), nextOrder);
+                Request(id, trigger, next, std::move(queued), nextOrder, nextAbout);
             } else {
                 g_pending.erase(id);
                 if (done) {
@@ -456,7 +522,7 @@ namespace StrategyDecision
         // Game thread. done (punished requests) is called exactly once: with the answer, or kDropped right away
         // when no decision is sent.
         void Request(RE::FormID id, const std::string& trigger, const std::string& line, Done done,
-            const std::string& orderKey)
+            const std::string& orderKey, bool aboutStrategy)
         {
             using R = OrgasmEngine::DecisionResult;
             const auto skip = [&done]() {
@@ -490,9 +556,10 @@ namespace StrategyDecision
                 p.trigger = trigger;
                 p.line = line;
                 p.orderKey = orderKey;
+                p.aboutStrategy = aboutStrategy;
                 return;
             }
-            const std::string ctx = BuildContext(*in, actor, trigger, line, orderKey).dump();
+            const std::string ctx = BuildContext(*in, actor, trigger, line, orderKey, aboutStrategy).dump();
             p.inFlight = true;
             p.active = std::move(done);
             const bool queued = PublicSendCustomDecisionToLLM(kTemplate, ctx.c_str(), kMaxProbabilities,
@@ -544,7 +611,7 @@ namespace StrategyDecision
                     RE::Actor* actor = RE::TESForm::LookupByID<RE::Actor>(id);
                     OrgasmEngine::DecisionInput in;
                     if (actor && OrgasmEngine::GetStrategyDecisionInput(actor, in)) {
-                        result = ApplyStrategyAnswer(id, in, w.requestKey, -1.0);  // complying: no confidence gate
+                        result = ApplyStrategyAnswer(id, in, w.requestKey, -1.0, true);  // complying: no gate
                     }
                     if (result == R::kChanged) {
                         g_holdUntil[id] = Seconds() + kHoldSeconds;
@@ -1038,6 +1105,8 @@ namespace StrategyDecision
                         webui_log::info("StrategyDecision: {:#x} dialogue decision skipped (ask / order / punish "
                                         "decision in flight)",
                             id);
+                    } else if (g_thoughtsOn) {
+                        g_dialogueDeferred[id] = { line, Seconds() };  // Tick sends it with this line's thought
                     } else {
                         Request(id, "dialogue", line);
                     }
@@ -1136,6 +1205,7 @@ namespace StrategyDecision
         g_awaiting.clear();
         g_complyInFlight.clear();
         g_lastThought.clear();
+        g_dialogueDeferred.clear();
         g_holdUntil.clear();
         g_turn = PlayerTurn{};
         g_noRoute = false;
@@ -1160,17 +1230,18 @@ namespace StrategyDecision
     }
 
     void RequestAnswer(RE::FormID target, const std::string& trigger, const std::string& line,
-        std::function<void(OrgasmEngine::DecisionResult)> done, const std::string& orderKey)
+        std::function<void(OrgasmEngine::DecisionResult)> done, const std::string& orderKey, bool aboutStrategy)
     {
         // Nothing would be sent: answer now (Request calls done with kDropped).
         if (g_noRoute || !g_installed || !OrgasmEngine::IsStrategyDecisionEnabled()) {
-            Request(target, trigger, line, std::move(done), orderKey);
+            Request(target, trigger, line, std::move(done), orderKey, aboutStrategy);
             return;
         }
         Awaiting n;
         n.trigger = trigger;
         n.line = line;
         n.orderKey = orderKey;
+        n.aboutStrategy = aboutStrategy;
         n.done = std::move(done);
         Await(target, std::move(n));
     }
@@ -1198,6 +1269,29 @@ namespace StrategyDecision
 
     void Tick()
     {
+        if (!g_dialogueDeferred.empty()) {
+            const double now = Seconds();
+            std::vector<std::pair<RE::FormID, std::string>> lines;
+            for (auto it = g_dialogueDeferred.begin(); it != g_dialogueDeferred.end();) {
+                const auto t = g_lastThought.find(it->first);
+                const bool thought = t != g_lastThought.end() && t->second.at >= it->second.at;
+                if (!thought && now - it->second.at < kDialogueSettle) {
+                    ++it;
+                    continue;
+                }
+                lines.emplace_back(it->first, std::move(it->second.line));
+                it = g_dialogueDeferred.erase(it);
+            }
+            for (auto& [id, line] : lines) {
+                // An ask / order / punishment that started meanwhile replaces this decision.
+                const auto p = g_pending.find(id);
+                if (g_awaiting.contains(id) || g_complyInFlight.contains(id) ||
+                    (p != g_pending.end() && p->second.inFlight && (p->second.active || p->second.done))) {
+                    continue;
+                }
+                Request(id, "dialogue", line);
+            }
+        }
         if (g_awaiting.empty()) {
             return;
         }
@@ -1222,7 +1316,7 @@ namespace StrategyDecision
             if (w.comply) {
                 SendComply(id, std::move(w));
             } else {
-                Request(id, w.trigger, w.line, std::move(w.done), w.orderKey);
+                Request(id, w.trigger, w.line, std::move(w.done), w.orderKey, w.aboutStrategy);
             }
         }
     }

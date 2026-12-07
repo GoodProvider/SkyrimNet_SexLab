@@ -120,6 +120,7 @@ namespace OrgasmEngine
             Strategy defaultVictim = Strategy::kPassive;
             bool decisionStrategy = true;  // the decision model picks NPC strategies (StrategyDecision)
             float decisionMinConfidence = 0.6f;  // a strategy change needs at least this answer confidence
+            float orderBreakConfidence = 0.9f;   // leaving a standing order needs at least this (0 = no standing orders)
             std::int32_t maxSerialPunishRejects = 3;  // after N-1 refused punishments, the Nth forces a switch (0 = never)
             // Sex is hard work: stamina regen (share of the actor's default) decays while animating.
             // Disabled for now: the sexlab.stamina.* settings were removed (0.35.2); code kept for later.
@@ -231,6 +232,12 @@ namespace OrgasmEngine
             std::vector<PunishRecord> reasons;  // punishment reasons held (last kPunishKept), oldest first
             std::string reasonPicker;           // SetReasonPicker: mod event the Punish panel's reason button sends
             std::int32_t punishRejects = 0;     // punishments refused in a row (LLM answers only). Not saved.
+            // Standing order: the order / request the actor agreed to (FinishRequest, GiveInLocked). Valid while
+            // CurrentRequestKey still equals standingKey; a decision leaving it needs orderBreakConfidence. Not saved.
+            std::string standingKey;
+            RE::FormID standingBy = 0;
+            std::string standingText;
+            bool standingOrder = false;
             // This scene is the actor's first vaginal / anal (SetFirstTimes, Lover's Ledger). Sticky for the
             // scene. Not saved.
             bool firstVaginal = false;
@@ -3184,6 +3191,8 @@ namespace OrgasmEngine
         s.decisionStrategy = GetConfigBool("sexlab.minigame.decision_strategy", true);
         s.decisionMinConfidence =
             std::clamp(GetConfigFloat("sexlab.minigame.decision_min_confidence", 0.6f), 0.0f, 1.0f);
+        s.orderBreakConfidence =
+            std::clamp(GetConfigFloat("sexlab.minigame.order_break_confidence", 0.9f), 0.0f, 1.0f);
         s.maxSerialPunishRejects =
             std::clamp(SexLabNet::GetConfigInt("sexlab.minigame.max_serial_punishment_rejects", 3), 0, 10);
         {
@@ -3201,11 +3210,11 @@ namespace OrgasmEngine
         webui_log::info("OrgasmEngine: config engine_off={} mode={} bonus scale={} clamp={} together_k={} minigame_bonus={} npc "
                         "press={}-{}x/{}s gap={}s rest={}s step={}-{} mutual_target={} passive_share={} budget={} defaults={}/{}/{} "
                         "stage_by_enjoyment={} punish_after={}s hold_max={}s stall_end={}s afterglow={}s "
-                        "max_serial_punish_rejects={}",
+                        "max_serial_punish_rejects={} order_break={}",
             s.engineOff, s.engineOff ? "sexlab" : s.miniGame ? "minigame" : "together", s.bonusScale, s.bonusClamp, s.togetherK, s.miniGameBonusMult,
             kPressMin, kPressMax, kPressTick, kPressGap, kRestSecs, s.npcStepMin, s.npcStepMax, s.mutualTarget, s.passiveShare, s.enjoymentBudget, InfoOf(s.defaultNormal).key,
             InfoOf(s.defaultAggressor).key, InfoOf(s.defaultVictim).key, s.stageAdvancePrimaryEnjoyment, s.stagePunishAfter,
-            s.stageHoldMax, s.stallEndAfter, s.afterglowSeconds, s.maxSerialPunishRejects);
+            s.stageHoldMax, s.stallEndAfter, s.afterglowSeconds, s.maxSerialPunishRejects, s.orderBreakConfidence);
     }
 
     bool IsMiniGameEnabled()
@@ -4189,6 +4198,27 @@ namespace OrgasmEngine
 
     namespace
     {
+        std::string CurrentRequestKey(const SceneState& sc, const ActorState& st);
+        std::string RequestText(const ActorState& st, Strategy s, RE::FormID target);
+        void AddReasonLocked(ActorState& st, PunishRecord rec);
+
+        // Caller holds g_lock. The actor's standing order is still followed (on its key); a stale one (the strategy
+        // changed some other way: re-default, stage, API) is dropped here. false: none.
+        bool StandingValidLocked(const SceneState& sc, ActorState& st)
+        {
+            if (st.standingKey.empty()) {
+                return false;
+            }
+            if (g_settings.orderBreakConfidence > 0.0f && CurrentRequestKey(sc, st) == st.standingKey) {
+                return true;
+            }
+            st.standingKey.clear();
+            st.standingBy = 0;
+            st.standingText.clear();
+            st.standingOrder = false;
+            return false;
+        }
+
         // Caller holds g_lock. SetStrategy's checks (allowed, valid target; a missing target picks one), then
         // ApplyStrategy. narrate false: decision-made (short-term event instead of narration).
         bool SetStrategyLocked(const SceneState& sc, ActorState& st, Strategy strategy, RE::FormID targetId,
@@ -4282,12 +4312,18 @@ namespace OrgasmEngine
     bool GetStrategyDecisionInput(RE::Actor* actor, DecisionInput& out)
     {
         std::lock_guard lock(g_lock);
-        const auto* st = Find(actor);
+        auto* st = Find(actor);
         const SceneState* sc = st ? SceneOf(*st) : nullptr;
         if (!st || !sc || !g_settings.miniGame || !AiDriven(*st)) {
             return false;
         }
         out = DecisionInput{};
+        if (StandingValidLocked(*sc, *st)) {
+            out.standingKey = st->standingKey;
+            out.standingByName = NameOf(ActorFor(st->standingBy));
+            out.standingText = st->standingText;
+            out.standingOrder = st->standingOrder;
+        }
         out.sid = sc->sid;
         out.generation = sc->generation;
         out.id = st->id;
@@ -4344,10 +4380,11 @@ namespace OrgasmEngine
     }
 
     DecisionResult ApplyStrategyDecision(RE::Actor* actor, const DecisionInput& in, const std::string& key,
-        double confidence)
+        double confidence, bool obeying)
     {
         Effects fx;
         bool changed = false;
+        std::string broke;  // log: the standing order this change broke
         {
             std::lock_guard lock(g_lock);
             auto* st = Find(actor);
@@ -4375,10 +4412,59 @@ namespace OrgasmEngine
             if (s == st->strategy && (!NeedsTarget(s) || targetId == st->strategyTarget)) {
                 return DecisionResult::kKept;
             }
-            if (confidence >= 0.0 && confidence < g_settings.decisionMinConfidence) {
+            // A standing order holds against the actor's own changes unless the answer is clearly defiant. A new
+            // instruction from the order's giver (the line the actor just answered) is not defiance: it replaces it.
+            const bool released = in.instructionBy != 0 && StandingValidLocked(*sc, *st) &&
+                                  st->standingBy == in.instructionBy;
+            if (released) {
+                webui_log::info("OrgasmEngine: {:#x} standing order '{}' released: {:#x} gave a new instruction",
+                    st->id, st->standingKey, in.instructionBy);
+            }
+            const bool standing = !obeying && !released && StandingValidLocked(*sc, *st);
+            if (standing && (confidence < 0.0 || confidence < g_settings.orderBreakConfidence)) {
+                webui_log::info("OrgasmEngine: {:#x} standing order '{}' from {:#x} holds against '{}' (p={:.2f} < {:.2f})",
+                    st->id, st->standingKey, st->standingBy, key, confidence, g_settings.orderBreakConfidence);
+                return DecisionResult::kHeldByOrder;
+            }
+            if (!obeying && confidence >= 0.0 && confidence < g_settings.decisionMinConfidence) {
                 return DecisionResult::kLowConfidence;
             }
             changed = SetStrategyLocked(*sc, *st, s, targetId, false, fx);
+            if (changed && standing) {
+                // Defied: the order ends and becomes a reason to punish ("Nina disobeyed Bob's order to ...").
+                RE::Actor* by = ActorFor(st->standingBy);
+                if (by) {
+                    PunishRecord rec;
+                    rec.by = st->standingBy;
+                    rec.target = st->id;
+                    rec.reason = NameOf(actor) + " disobeyed " + NameOf(by) + "'s " +
+                                 (st->standingOrder ? "order" : "request") + " to " + st->standingText;
+                    rec.strategyKey = st->standingKey;
+                    rec.request = st->standingText;
+                    AddReasonLocked(*st, std::move(rec));
+                }
+                broke = st->standingKey;
+                st->standingKey.clear();
+                st->standingBy = 0;
+                st->standingText.clear();
+                st->standingOrder = false;
+            }
+            // Changed while answering someone's instruction (the player or a scene partner): the actor agreed to
+            // it, so it is a standing request from that giver, kept like an agreed punish request (2026-12-07: Nia
+            // agreed to "focus on your pleasure" / "stop" and drifted back).
+            if (changed && in.instructionBy != 0 && in.instructionBy != st->id &&
+                (InScene(*sc, in.instructionBy) || in.instructionBy == 0x14 /* the player */)) {
+                st->standingKey = CurrentRequestKey(*sc, *st);
+                st->standingBy = in.instructionBy;
+                st->standingText = RequestText(*st, st->strategy, st->strategyTarget);
+                st->standingOrder = false;
+                webui_log::info("OrgasmEngine: {:#x} standing request '{}' from {:#x} (agreed in dialogue)", st->id,
+                    st->standingKey, in.instructionBy);
+            }
+        }
+        if (!broke.empty()) {
+            webui_log::info("OrgasmEngine: {:#x} breaks standing order '{}' -> '{}' (p={:.2f})", actor->GetFormID(),
+                broke, key, confidence);
         }
         PostEffects(std::move(fx));
         return changed ? DecisionResult::kChanged : DecisionResult::kKept;
@@ -4605,7 +4691,7 @@ namespace OrgasmEngine
             const std::string& text, bool direct, DecisionResult result)
         {
             if (result != DecisionResult::kChanged && result != DecisionResult::kKept &&
-                result != DecisionResult::kLowConfidence) {
+                result != DecisionResult::kLowConfidence && result != DecisionResult::kHeldByOrder) {
                 return;
             }
             RE::Actor* by = ActorFor(byId);
@@ -4630,6 +4716,15 @@ namespace OrgasmEngine
                                        return r.by == byId && (key.empty() ? r.request == text : r.strategyKey == key);
                                    }),
                         list.end());
+                    if (!key.empty()) {
+                        // Agreed: a standing order until the actor clearly defies it or is told otherwise.
+                        st.standingKey = key;
+                        st.standingBy = byId;
+                        st.standingText = text;
+                        st.standingOrder = order;
+                        webui_log::info("OrgasmEngine: {:#x} standing {} '{}' from {:#x}", targetId,
+                            order ? "order" : "request", key, byId);
+                    }
                 } else {
                     PunishRecord rec;
                     rec.by = byId;
@@ -4933,16 +5028,23 @@ namespace OrgasmEngine
             std::string chosen;
             s = Strategy::kCount;
             t = 0;
-            const auto accept = [&](const std::string& key) {
+            // Where the chosen key came from: it becomes the standing order.
+            RE::FormID chosenBy = 0;
+            std::string chosenText;
+            bool chosenOrder = false;
+            const auto accept = [&](const std::string& key, RE::FormID by, const std::string& text, bool order) {
                 if (chosen.empty() && !key.empty() && ParseRequest(sc, st, key, s, t)) {
                     chosen = key;
+                    chosenBy = by;
+                    chosenText = text;
+                    chosenOrder = order;
                 }
             };
-            accept(plan.requestKey);
+            accept(plan.requestKey, plan.requestBy, plan.requestText, plan.requestOrder);
             for (const bool orders : { true, false }) {
                 for (auto r = st.reasons.rbegin(); r != st.reasons.rend(); ++r) {
                     if ((r->reason.find(" order to ") != std::string::npos) == orders) {
-                        accept(r->strategyKey);
+                        accept(r->strategyKey, r->by, r->request, orders);
                     }
                 }
             }
@@ -4956,6 +5058,12 @@ namespace OrgasmEngine
                 list.erase(std::remove_if(list.begin(), list.end(),
                                [&](const PunishRecord& r) { return r.strategyKey == chosen; }),
                     list.end());
+                if (chosenBy) {
+                    st.standingKey = chosen;
+                    st.standingBy = chosenBy;
+                    st.standingText = chosenText;
+                    st.standingOrder = chosenOrder;
+                }
             } else {
                 chosen += " (not applied)";
             }
@@ -5016,6 +5124,11 @@ namespace OrgasmEngine
                 return;
             }
             ActorState& st = at->second;
+            // A plain punishment for something other than the strategy (DOM's "showed disrespect"): keeping the
+            // strategy is no refusal, so it does not count either way.
+            if (plan.requestKey.empty() && plan.orderKey.empty() && !plan.strategyReason) {
+                return;
+            }
             const bool refused = !plan.requestKey.empty()
                                      ? CurrentRequestKey(*sc, st) != plan.requestKey
                                      : result == DecisionResult::kKept || result == DecisionResult::kLowConfidence;
@@ -5146,7 +5259,8 @@ namespace OrgasmEngine
                     StrategyDecision::RequestComply(targetId, "punished", line, plan.requestBy, plan.requestKey,
                         plan.requestText, std::move(answered));
                 } else {
-                    StrategyDecision::RequestAnswer(targetId, "punished", line, std::move(answered), plan.orderKey);
+                    StrategyDecision::RequestAnswer(targetId, "punished", line, std::move(answered), plan.orderKey,
+                        plan.strategyReason || !plan.orderKey.empty());
                 }
             };
             const std::string line = PunishDecisionLine(plan, feeling);
@@ -5226,15 +5340,15 @@ namespace OrgasmEngine
         std::lock_guard lock(g_lock);
         if (const auto it = g_actors.find(target); it != g_actors.end() && SceneOf(it->second)) {
             const ActorState& st = it->second;
+            // An AI actor's current strategy first, as others see it: "Nina appears to be focused on her own
+            // enjoyment". The punish panel preselects it (index.html openPunishPanel).
+            if (std::string why = CurrentStrategyReason(st); !why.empty()) {
+                out.push_back(std::move(why));
+            }
             for (const auto& r : st.reasons) {
                 if (std::find(out.begin(), out.end(), r.reason) == out.end()) {
                     out.push_back(r.reason);
                 }
-            }
-            // An AI actor's current strategy, as others see it: "Nina appears to be focused on her own enjoyment".
-            if (std::string why = CurrentStrategyReason(st);
-                !why.empty() && std::find(out.begin(), out.end(), why) == out.end()) {
-                out.push_back(std::move(why));
             }
         }
         return out;

@@ -4,6 +4,16 @@ Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
 ## Unreleased
 
+### Fixes from the 2026-12-07 test (untested)
+- NPCs can stop a scene again when told to (the Stop action was never offered). A victim alone in a scene, such as forced masturbation, can stop it. Turning **Allow NPCs to stop a scene** back on now needs a save and reload
+- An NPC who agrees to an instruction in dialogue ("focus on your pleasure", "stop") now changes what they do, and keeps doing it. A new instruction from whoever gave an order replaces that order
+- Punish menu: what the NPC is doing now is listed first and picked by default
+- Scene creator: when nothing matches, it drops rape, then bound, then sexual until something does
+
+### Mini-game (untested)
+- Once an NPC agrees to an order (or gives in to one), they keep doing it instead of drifting back to Passive or Deny a minute later. Only a clearly defiant answer breaks it, and then "disobeyed your order" becomes a punishment reason. New setting **Order break confidence** (default 0.9, 0 = off).
+- Punishing for something unrelated (e.g. disrespect) no longer makes the NPC drop the strategy you ordered, and no longer counts toward the serial-rejects limit
+
 ### WebUI (untested)
 - New **cuddle** filter word: finds cuddling, spooning and snuggling animations
 - New **loving** filter word: finds loving, romantic and sensual animations

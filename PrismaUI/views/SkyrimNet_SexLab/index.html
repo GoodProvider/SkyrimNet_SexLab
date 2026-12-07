@@ -10050,6 +10050,7 @@
             const t = punishObject();
             host.appendChild(createPulldown(list.map(a => a.name), t ? t.name : '', (_, i) => {
                 PUNISH.object = list[i].id;
+                punishPreferCurrentReason();
                 punishRenderVerb();
                 punishRenderRequest();
                 punishRenderOrder();
@@ -10057,6 +10058,16 @@
                 punishRenderReason();
                 punishUpdate();
             }));
+        }
+
+        // The object's current strategy reason (listed first by OrgasmEngine::GetPunishReasons) replaces the remembered
+        // reason on open and when the object changes, so the panel starts on what the object is doing now.
+        function punishPreferCurrentReason() {
+            const t = punishObject();
+            if (t && t.currentReason && (t.reasons || []).includes(t.currentReason)) {
+                PUNISH.reason = t.currentReason;
+                PUNISH.reasonCustom = false;
+            }
         }
 
         // Reason pulldown (punish): what the object can be punished for, then "no reason" (sent as "") and custom (the
@@ -10103,7 +10114,7 @@
                 PUNISH_LAST.reason = reason;
                 PUNISH_LAST.reasonCustom = reason !== PUNISH_NO_REASON && !((t && t.reasons) || []).includes(reason);
             }
-            openPunishPanel(PUNISH_CFG);
+            openPunishPanel(PUNISH_CFG, true);
         }
 
         function punishReasonDialogOpen() {
@@ -10197,7 +10208,8 @@
         }
 
         // Opens on the last values where still offered: each punishRender* keeps a value only while it is listed.
-        function openPunishPanel(cfg) {
+        // keepReason (reopenPunishPanel): keep the reason just picked instead of the object's current strategy.
+        function openPunishPanel(cfg, keepReason) {
             PUNISH_CFG = cfg;
             const actors = (cfg && cfg.actors) || [];
             const first = actors[0] || {};
@@ -10232,6 +10244,7 @@
             }));
             punishRenderMethod();
             punishRenderObject();
+            if (!keepReason) punishPreferCurrentReason();
             punishRenderVerb();
             punishRenderRequest();
             punishRenderOrder();
@@ -10985,6 +10998,7 @@
             SC.femdomDismissed = false;
             SC.femdomProbe = false;
             SC.femdomNoMatch = false;
+            SC.relaxChain = [];
             if (SC.nameFilterTimer) clearTimeout(SC.nameFilterTimer);
             SC.nameFilterTimer = 0;
             SC.animNameFilter = '';
@@ -11905,6 +11919,8 @@
             const forcedFilterBy = SC.filterByOnce || SC_FILTER_DEFAULT;
             SC.filterByOnce = '';
             scArmFilterDowngrade(forcedFilterBy);
+            // Creator only: words scRelaxTagIfEmpty may drop, in order, while the opening query finds nothing.
+            SC.relaxChain = SC.mode === 'creator' ? SC_RELAX_ORDER.slice() : [];
             scRenderHasDescriptionPulldown();
             scRenderSortPulldown();
             scRenderDescColumnPulldown();
@@ -12396,6 +12412,7 @@
 
         // A click on a word or chip: that tag is the player's from now on.
         function scNoteTagTouched(tag) {
+            SC.relaxChain = [];
             if (tag === 'restrained') SC.boundTouched = true;
             else if (tag === 'sexual') SC.sexualTouched = true;
             else if (tag === 'vaginal') SC.vaginalTouched = true;
@@ -12470,6 +12487,39 @@
             scRenderTagChips();
             scRefreshTags();
             return true;
+        }
+
+        // Opening relax chain (2026-12-07): a forced solo masturbation started with rape white and matched nothing.
+        // While the opening query is empty, drop the next of rape, bound (restrained), sexual that is set (white or red)
+        // to grey and mark it touched so its default does not put it back; caller re-queries. A grey bound word that is
+        // touched sends _bound, so C++ stops suppressing restrained too. The first non-empty result, or any click on a
+        // word, ends the chain, so later player edits are never undone. Runs before the gender-match downgrade.
+        const SC_RELAX_ORDER = ['rape', 'restrained', 'sexual'];
+        function scRelaxTagIfEmpty(anims) {
+            if (!SC.relaxChain || !SC.relaxChain.length) return false;
+            if (anims.length) {
+                SC.relaxChain = [];
+                return false;
+            }
+            while (SC.relaxChain.length) {
+                const tag = SC.relaxChain.shift();
+                if (!SC.tags.includes(tag) && !SC.suppress.includes(tag)) continue;
+                SC.tags = SC.tags.filter(t => t !== tag);
+                SC.suppress = SC.suppress.filter(t => t !== tag);
+                if (tag === 'restrained') {
+                    SC.boundTouched = true;
+                    SC.boundAuto = false;
+                } else if (tag === 'rape') {
+                    SC.rapeTouched = true;
+                } else if (tag === 'sexual') {
+                    SC.sexualTouched = true;
+                }
+                if (typeof window.onDebugLog === 'function') window.onDebugLog('scene creator relax: no animations, dropped ' + tag);
+                scRenderTagChips();
+                scRefreshTags();
+                return true;
+            }
+            return false;
         }
 
         // TargetMenu starts: SexLab gender / intersex of the cast (nearby rows carry only the body's sex).
@@ -14148,6 +14198,11 @@
                     scRefreshAnims();
                     return;
                 }
+                const plainQuery = (SC.hasDescription || 'any') === 'any' && !SC.favoritesOnly && !SC.descFilter;
+                if (plainQuery && scRelaxTagIfEmpty(anims)) {
+                    scRefreshAnims();
+                    return;
+                }
                 if (!anims.length && SC.filterChain.length && (SC.hasDescription || 'any') === 'any' && !SC.favoritesOnly && !SC.descFilter) {
                     scFilterChainStep();
                     scRefreshTags();
@@ -14155,6 +14210,7 @@
                     return;
                 }
                 SC.filterChain = [];
+                SC.relaxChain = [];
                 SC.lastAnims = anims;
                 SC.lastAnimRegistries = anims.map(a => a._registry).filter(Boolean);
                 const countEl = document.getElementById('sc-anim-count');

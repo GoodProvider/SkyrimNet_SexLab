@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 2026-12-07 session fixes (built, untested)
+- **NPC Stop never offered:** `SEXLAB_STOP` used PublicAPI decorators in eligibility, which SkyrimNet reads as empty (0 of 617 surfaces in all logs). Now native `get_faction_rank` on the victim faction (rank 1 = victim alone); the setting off unregisters the action.
+- **Agreed instructions ignored:** dialogue decisions now wait for the line's own thought, see the instruction the line answers ("Bob said to Nia: …"), and follow it when the answer agrees. The standing order's giver can replace it; an agreed change becomes a standing request.
+- **Punish menu:** the current strategy's reason is first and preselected.
+- **Scene creator empty:** an empty opening query drops rape, then bound, then sexual (before the gender downgrade).
+
+### Mini-game (untested)
+- **Standing orders (2026-12-06):** an agreed order / request (comply, give-in, DOM roll) is kept as the actor's standing order. Dialogue and plain-punishment decisions only leave it at `sexlab.minigame.order_break_confidence` (default 0.9; 0 = off); a break adds "<name> disobeyed <by>'s order to …" as a punish reason. The strategy decision push and `minigame_strategy.prompt` show the standing order. Before, a slave ordered to Arouse self was back on Passive / Deny self within ~40–70 s (30 s hold, then a p=0.66 dialogue answer).
+- **Unrelated punishments (2026-12-06):** a plain punishment whose reason is not the strategy (DOM's "showed disrespect") no longer tells the decision it is punished for the current strategy (it switched an obeying slave to Passive at p=0.83), and no longer counts toward `max_serial_punishment_rejects`.
+
 ### WebUI (untested)
 - **cuddle filter word (2026-11-30):** new derived AnimDB tag `cuddle` (`cuddle_tags.json`: cuddle, cuddling, cuddles, spooning, spoon, snuggle, snuggling, snuggles, cuddlefrombehind, also as a whole name word; `AnimationDB.cpp` `kCuddleTag`). The fixed words now read sexual, vaginal, oral, anal, **cuddle**, bound, rape, necro. The broad `cuddling` synonym cluster also holds spooning / spoon / snuggle(s/ing) / cuddles.
 - **loving filter word (2026-11-30):** new derived AnimDB tag `loving` (`loving_tags.json`: loving, romance, romantic, lovemaking, sensual, intimate, passionate, lovingkiss, also as a whole name word; `AnimationDB.cpp` `kLovingTag`). SexLab's built-in packs tag their romantic animations `Loving`. The fixed words now read sexual, vaginal, oral, anal, cuddle, **loving**, bound, rape, necro. The broad `loving` synonym cluster also holds romantic / lovemaking / sensual / intimate / passionate.

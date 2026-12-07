@@ -25,6 +25,12 @@ eligibilityRules:
       - decoratorName: is_in_faction
         arguments:
           - currentActor
+          - DOMActionMasturbating
+        comparisonOperator: ==
+        expectedValue: false
+      - decoratorName: is_in_faction
+        arguments:
+          - currentActor
           - OStimActorCountFaction
         comparisonOperator: ==
         expectedValue: false

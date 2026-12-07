@@ -13,8 +13,14 @@
    events of the focus actor, narration inside speech on its own line], partners [uuid, name, is_player, role,
    arousal, orgasms, relationship, relationship_rank], options [key, text], current_key (the options key in use,
    set only when punished; "" otherwise), ordered_key (the options key the punisher orders the focus to take; "" for
-   no order), latest_thought (the focus actor's newest thought; "" when none).
-   The current strategy is shown only for a punishment. Keys are read back by the game: keep {{ o.key }} as given.
+   no order), latest_thought (the focus actor's newest thought; "" when none), punish_about_strategy (punished for the
+   strategy itself, not e.g. for disrespect; current_key is "" otherwise), standing_key / standing_by / standing_text /
+   standing_order (the order or request the focus agreed to and still follows; standing_key "" for none; the game
+   keeps it unless the answer leaves it with sexlab.minigame.order_break_confidence), instruction_by / instruction_text
+   (dialogue only: who said the line the focus's newest line answers, and that line; "" for none; a changed strategy
+   becomes a standing request from them), instruction_from_standing (instruction_by gave the standing order: their new
+   instruction replaces it, and the game lets the change through).
+   The current strategy is shown only for a punishment about it, or as the standing order. Keys are read back by the game: keep {{ o.key }} as given.
    A criterion is one line; profiles and other multi-line decorators belong in the state blocks. #}
 {% set _focus = decnpc(focus_uuid) %}
 {% set _dom_slave = is_plugin_loaded("SkyrimNet_DOM.esp") and is_in_faction(focus_uuid, "DOMPlayerSlaveFaction") %}
@@ -69,10 +75,17 @@ Nothing has happened yet.
 [ end state ]
 
 {% endif %}
+{% if standing_key != "" %}
+[ state standing_order ]
+{{ focus_name }} {% if standing_order %}was ordered by {{ standing_by }}{% else %}agreed to {{ standing_by }}'s request{% endif %}: "{{ standing_text }}" (`{{ standing_key }}`), and is doing that now. Dropping it without {{ standing_by }}'s leave is disobedience and will be punished.
+[ end state ]
+
+{% endif %}
 [ state last_line ]
 {% if trigger == "punished" %}{{ last_line_text }}
-{% if ordered_key != "" %}{{ focus_name }} is being punished for what they are doing now{% if current_key != "" %} (`{{ current_key }}`){% endif %} and is ordered to change to `{{ ordered_key }}`. Obeying may make it stop; anything else invites more punishment.{% else if current_key != "" %}{{ focus_name }} is being punished for what they are doing now (`{{ current_key }}`). Keeping it invites more punishment; changing it may make it stop.{% else %}{{ focus_name }} is being punished for what they are doing now; changing it may make it stop.{% endif %}
-{% else if trigger == "asked" or trigger == "ordered" %}{{ last_line_text }}{% else if trigger == "dialogue" and last_line_text != "" %}{{ focus_name }} just said: "{{ last_line_text }}"{% else %}The scene has just begun; {{ focus_name }} has not spoken during it yet.{% endif %}
+{% if not punish_about_strategy %}This punishment is for the reason given, not for how {{ focus_name }} takes part; changing strategy will not make it stop.{% if standing_key != "" %} Keeping to {{ standing_by }}'s {% if standing_order %}order{% else %}request{% endif %} (`{{ standing_key }}`) is what {{ standing_by }} wants.{% endif %}{% else if ordered_key != "" %}{{ focus_name }} is being punished for what they are doing now{% if current_key != "" %} (`{{ current_key }}`){% endif %} and is ordered to change to `{{ ordered_key }}`. Obeying may make it stop; anything else invites more punishment.{% else if current_key != "" %}{{ focus_name }} is being punished for what they are doing now (`{{ current_key }}`). Keeping it invites more punishment; changing it may make it stop.{% else %}{{ focus_name }} is being punished for what they are doing now; changing it may make it stop.{% endif %}
+{% else if trigger == "asked" or trigger == "ordered" %}{{ last_line_text }}{% else if trigger == "dialogue" and last_line_text != "" %}{% if instruction_by != "" %}{{ instruction_by }} said to {{ focus_name }}: "{{ instruction_text }}"
+{{ focus_name }} answered: "{{ last_line_text }}"{% else %}{{ focus_name }} just said: "{{ last_line_text }}"{% endif %}{% else %}The scene has just begun; {{ focus_name }} has not spoken during it yet.{% endif %}
 [ end state ]
 
 [ question strategy choice ]
@@ -81,9 +94,12 @@ Decide which strategy {{ focus_name }} decides to start using right now.
 {% endif %}Base it on their relationship with each partner (`partners`), what is happening (`scene`), and what {{ focus_name }} has thought, said and experienced (`timeline`).
 In order of importance: {% if latest_thought != "" %}`latest_thought` (what {{ focus_name }} really decided), {% endif %}`last_line`, {{ focus_name }}'s other thoughts, and recent events over older events.
 {% if trigger == "asked" or trigger == "ordered" or trigger == "punished" %}{{ focus_name }} has already answered this in `timeline` (the newest speech and thought): choose the strategy that matches that answer.
-{% endif %} {{ focus_name }}'s words are more about changing other people's behavior than describing {{ focus_name }}'s own desires.
-A victim who is resisting does not cooperate. A lover or friend who is lagging behind may be helped. A rival or enemy is unlikely to be generous.
-{% if trigger == "punished" %}
+{% endif %}{% if instruction_by != "" %}{{ focus_name }} is answering {{ instruction_by }}'s instruction (`last_line`). If the answer agrees or complies ("yes", "I'll try", "I stop"), choose the strategy that does what {{ instruction_by }} asked: stop or keep still → passive; hold back, don't cum → deny_self; pleasure yourself, enjoy it → arouse_self; pleasure a partner → arouse that partner. Only a clear refusal keeps the current strategy.
+{% else %}{{ focus_name }}'s words are more about changing other people's behavior than describing {{ focus_name }}'s own desires.
+{% endif %}A victim who is resisting does not cooperate. A lover or friend who is lagging behind may be helped. A rival or enemy is unlikely to be generous.
+{% if standing_key != "" and ordered_key == "" and instruction_from_standing %}{{ standing_by }}'s new instruction replaces their earlier {% if standing_order %}order{% else %}request{% endif %} (`{{ standing_key }}`): follow the new one if {{ focus_name }} agreed to it.
+{% else if standing_key != "" and ordered_key == "" %}{{ focus_name }} is following {{ standing_by }}'s {% if standing_order %}order{% else %}request{% endif %}: keep `{{ standing_key }}` unless {{ focus_name }} has clearly decided to defy {{ standing_by }}. Pain, exhaustion or fear alone are not defiance; they make obeying more likely.
+{% endif %}{% if trigger == "punished" and punish_about_strategy %}
 After a punishment, decide whether {{ focus_name }} gives in and {% if ordered_key != "" %}obeys by choosing `{{ ordered_key }}`{% else %}changes{% endif %}, or defies and keeps {% if current_key != "" %}`{{ current_key }}`{% else %}what they are doing{% endif %}. Defiance gets rarer with each punishment in `timeline`; someone who fears or serves the punisher usually gives in.
 {% endif %}
 [ criteria ]
