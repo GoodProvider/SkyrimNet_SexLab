@@ -1,5 +1,23 @@
 # Knowledgebase
 
+## SkyrimNet memory model refused DOM / non-con content (2026-12-12, SkyrimNet config, not this mod)
+
+Record: [checkpoints/2026-12-12-log-strangeness/checkpoint-03.md](checkpoints/2026-12-12-log-strangeness/checkpoint-03.md).
+
+- **Symptom:** SkyrimNet.log `[error] [MemoryGenerator.cpp:485] Failed to parse LLM response as JSON … last read: 'E'`, then `Failed to generate memory for qualifying segment for actor 0x…`. The debug line after it holds the raw reply: `ERROR: Cannot generate response due to inappropriate content involving non-consensual sexual acts and slavery…`. Other segments returned junk (`Nia / The / Nerd`) or `Empty completion (no content)`.
+- **Cause:** the model set for SkyrimNet's `memory` variant (`qwen/qwen3-235b-a22b-2507` here) refuses or breaks on DOM punishment / non-con segments. Those segments get no memory. Nothing in this mod's prompts is involved.
+- **Fix:** pick a less filtered model for the `memory` variant in SkyrimNet's LLM config.
+- **Also SkyrimNet core noise, not 0050:** `GetActorByUUID … UUID 0` right after `Rendering sub-template: submodules/system_head/0200_scene_context`, with `Building scene context for <speaker> and None`. That is SkyrimNet's own scene-context template rendered with no target. `PapyrusClearTimeline.cpp:61 Timeout waiting for callback from VM` at load is also core and harmless.
+
+## uuid-less actor record in 0050 (2026-12-12, built; no uuid errors in game, skip branch not yet hit)
+
+Record: [checkpoints/2026-12-12-log-strangeness/checkpoint-03.md](checkpoints/2026-12-12-log-strangeness/checkpoint-03.md).
+
+- **Symptom:** while rendering `0050_sexlab_activity`, SkyrimNet.log showed `Argument to to_number must be a string`, then `GetActorByUUID … UUID 0` / `is_in_faction: Invalid actor UUID: 0` (3 per record), then `variable 'actor_record.uuid' not found at line 34:46 / 34:119 / 34:192`.
+- **Cause:** a thread actor record had no `uuid` key. Only `Scene.SetActor` (`SkyrimNet_SexLab_Scene.psc`, `SNSL_JMap.setStr(obj, "uuid", …)`) and `Scene_Manager.EnrichActorObjForJson` (DOM threads) write it. So a slot pushed to the prompt before `SetActor` fills it has no uuid, and `to_number(undefined)` gives 0.
+- **Fix:** all three `thread.actors` loops in 0050 skip records without `uuid` (`existsIn(actor_record, "uuid")`). With Verbose on, a skipped record logs `[SNSL DEBUG 0050] actor record without uuid skipped`.
+- **Rule: SexLab blocks saving only while a scene that includes the player runs.** An NPC-only scene can be saved mid-scene, and SexLab ends that scene on load. For a player scene, never give a repro that loads a mid-scene save: such a save can only come from scene setup or the walk (see "Actor locks restored from the save" and the 0.37.1 walk CTD). To reproduce the 0050 warning live, talk to an NPC near a scene while it is still starting, then again once it is animating.
+
 ## Late StageStart re-began an ended engine scene (2026-12-06, built, untested in game)
 
 Record: [checkpoints/2026-12-01-orgasm-seed-cap-handoff/checkpoint-02.md](checkpoints/2026-12-01-orgasm-seed-cap-handoff/checkpoint-02.md).
@@ -638,7 +656,7 @@ The DLL is already SE+AE+VR (MinLL/CommonLibVR, below). Magelight places the vie
 
 ## Actor locks restored from the save (2026-10-16)
 
-- **Symptom:** after loading a save made while a scene was being set up, the actors stayed "Name (locked)" and actions / TargetMenu refused them. `ActorLocker::Load` restored the co-saved locks (and re-set the StorageUtil mirror), but SexLab cancels every scene on load, so nothing would ever unlock them.
+- **Symptom:** after loading a save made while a scene was being set up (for a player scene the only kind possible: SexLab blocks saving once a player scene runs; an NPC-only scene can be saved mid-scene), the actors stayed "Name (locked)" and actions / TargetMenu refused them. `ActorLocker::Load` restored the co-saved locks (and re-set the StorageUtil mirror), but SexLab cancels every scene on load, so nothing would ever unlock them.
 - **Fix:** `Load` reads the record only to clear each actor's StorageUtil mirror; `g_locked` starts empty. `Scene_Manager.Setup` releases creators still `IsActive()` from the save (their WebUI state is already dropped by `ClearOnGameLoad`).
 
 ## Scene Creator dropped its own locked actors (2026-10-11)
