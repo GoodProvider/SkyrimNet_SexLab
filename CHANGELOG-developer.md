@@ -1,57 +1,31 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
-## Unreleased
+## 0.37.11
 
-### 2026-12-12 test feedback (built, untested)
-- `Scene.Ending_StageStart`: same animation, `ending_hold_pending`, stage below its last (non-P+): the final jump was lost under a stage-follow GoToStage; re-send `GoToStage(Engine_StageCount())` once (`ending_jump_retried`, reset by `Ending_ToFinal`, `Ending_Rearm` and the scene reset).
-- `Scene.LastStage_ApplyOrder` (on success) and `HotkeyChangePositions` (on change) call `PushThread()`: `thread_obj` description / names and `Threads_Set` positions follow the swap.
-- `OrgasmEngine::RoleDefault`: a 1-actor scene returns `kSelfish` (Arouse self) when allowed, before the role settings.
-- `Papyrus_WebUI.cpp` `HandleAnimDbQuery` anims: rows added from `_also_registries` carry `_pinned: true`. `index.html`: `deOnFilterAnimsResult` caches them for the chain head but drops them from `DE.filterAnims` / count / empty checks; Scene Menu ('a') keeps only pinned in-thread rows (top section) and leaves them out of the count and empty checks.
-- `index.html` `scRapeWhiteEffects` (`SC_RAPE_RELATED` = `rape_tags.json` minus rape, plus `SC_RAPE_UNFILTER` spanking / sexual / cuddle / loving): rape turning white (click in `scCycleTagToggle`, victim auto default in `scApplyRapeDefault`) greys those words when red, turns nothing red, and calls `scIntentAfterWordClick` when an intent word changed.
-- `HkxAnim::ReadDuration`; `AniDescriber::StageClipSeconds(registry)` (always compiled, cached per registry, log `AniDescriber: clip lengths`): per legacy stage, the longest clip over positions from `AnimationDB::GetPlayback` (`stages[i].hkx`, else the event via the file index). `OrgasmEngine::SetStageInputs` stores it (`SceneState::stageClipSecs`, computed before `g_lock`); `StageFollowPrimary` steps forward only after `max(kStageStepMinSecs, min(clip, 60 s))` on the stage. The `stage follows` line adds `clip=` / `on=`.
-- `OrgasmEngine::ClearAfterglow` zeroes `stallMark` and restarts `stallRiseAt`; `StallCheck` lets the mark follow a draining bar (`afterglow`). Before, a continue after an orgasm kept the old high and `Engine_EndStalled` fired after 30 s.
-- New `VisibilityProbe` (`Snapshot` from `OrgasmEngine::SetStage` on change and `EndScene`, via `TaskPost`; `Poll` from the engine tick every 2 s, logging changes or a first hidden state): `Visibility: scene N … alpha= disabled= 3d= culled=`.
+### Scenes
+- `Scene.Ending_StageStart` re-sends a final `GoToStage` lost under a stage-follow move (`ending_jump_retried`); a swap (`LastStage_ApplyOrder`, `HotkeyChangePositions`) calls `PushThread()`.
+- `OrgasmEngine::RoleDefault`: 1-actor scenes default to `kSelfish`. `ClearAfterglow` resets the stall mark, so a continue after an orgasm no longer hits `Engine_EndStalled`.
+- Stage dwell: `HkxAnim::ReadDuration` + `AniDescriber::StageClipSeconds`; `StageFollowPrimary` waits `max(kStageStepMinSecs, min(clip, 60 s))` per stage.
 
-### 2026-12-07 session fixes (built, untested)
-- `SEXLAB_STOP`: eligibility is native only (`get_faction_rank SkyrimNet_SexLab_Faction_Victim != 0`); `Scene.ReconcileVictimFactions` sets rank 1 for a victim alone in the scene, else 0. `sexlab.actions.npc_stop_allowed` off unregisters the action (`MCM.ApplyStopAction`). It was never eligible before: SkyrimNet eligibility reads PublicAPI decorators as empty (KNOWLEDGEBASE).
-- `StrategyDecision`: dialogue decisions are deferred (`g_dialogueDeferred`, `Tick`) until the line's thought arrives or 0.75 s, so `latest_thought` is the line's own. `BuildTimeline` finds the instruction the focus's newest line answers; push adds `instruction_by`, `instruction_text`, `instruction_from_standing`; timeline lines with a target read "X said to Y: …". `DecisionInput::instructionBy` / `instructionByName`.
-- `ApplyStrategyDecision`: an instruction from the standing order's giver releases the order; a change made while answering the player's or a partner's instruction becomes a standing request from them.
-- `minigame_strategy.prompt`: `last_line` shows the instruction and the answer; follow-an-agreed-instruction rule; standing order phrase quoted.
-- `OrgasmEngine::GetPunishReasons`: the current-strategy reason is first. `index.html` `punishPreferCurrentReason` preselects it on open and on object change (`openPunishPanel(cfg, keepReason)`: the DOM reopen keeps its pick).
-- `index.html` scene creator: `SC.relaxChain` (`SC_RELAX_ORDER` rape, restrained, sexual), armed in creator mode; `scRelaxTagIfEmpty` drops the next set word to grey (touched) while the opening query is empty, before the gender downgrade. Log `[JS DEBUG] scene creator relax: no animations, dropped <tag>`.
+### NPC actions and dialogue
+- `SEXLAB_STOP` eligibility is native `get_faction_rank` on the victim faction (PublicAPI decorators read as empty); `npc_stop_allowed` off unregisters it.
+- `StrategyDecision` defers dialogue decisions until the line's thought, and follows an agreed instruction (`instruction_by`, `instruction_text`). `0050_sexlab_activity.prompt` skips uuid-less actor records.
 
-### Strategy decisions: standing orders (untested)
-- `ActorState::standingKey` / `standingBy` / `standingText` / `standingOrder`: set by `FinishRequest` on an agreed keyed request and by `GiveInLocked`; dropped when the strategy no longer matches (`StandingValidLocked`). `DecisionInput` carries them; `ApplyStrategyDecision` gains `bool obeying` and the new `DecisionResult::kHeldByOrder`. Leaving a standing order needs new manifest float `sexlab.minigame.order_break_confidence` (default 0.9, 0 = off); a break adds the reason "X disobeyed Y's order to …" (keyed, so punishing it uses the comply path). Config line adds `order_break=`.
-- `StrategyDecision::RequestAnswer(…, aboutStrategy)`: `ContinuePunish` passes `plan.strategyReason || orderKey`. A plain punishment for another reason (DOM's "showed disrespect") no longer sends `current_key`; the template's `last_line` says changing strategy will not stop it. Push adds `punish_about_strategy`, `standing_key`, `standing_by`, `standing_text`, `standing_order`; `minigame_strategy.prompt` adds a `standing_order` state.
-- `NotePunishAnswer`: such plain punishments no longer count toward `max_serial_punishment_rejects` (they forced a give-in on a slave who was obeying).
+### Mini-game
+- Standing orders (`ActorState::standing*`, `kHeldByOrder`), broken only at manifest `sexlab.minigame.order_break_confidence` (0.9); plain punishments no longer send `current_key` or count toward `max_serial_punishment_rejects`.
+- `SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker(Actor, String modEvent)` and `SkyrimNet_SexLab_WebUI.Punish_Reopen(String)`: another mod picks the punish panel's custom reason. Current-strategy reason first and preselected.
 
-### OrgasmEngine: starting enjoyment cap (tested 2026-12-06)
-- New manifest float `sexlab.enjoyment.seed_max` (default 25; `Settings::seedMax`). `BeginScene` clamps the SexLab seed (`GetEnjoyment`, arousal-derived in P+) to it, so an aroused actor no longer starts near 80 and orgasms at stage 1. Log `jitter … seed X (sexlab Y)`; the config line adds `seed_max=`. A new scene deliberately starts low: nothing carries over from the previous scene.
+### Orgasm engine
+- Manifest `sexlab.enjoyment.seed_max` (25) caps the SexLab starting enjoyment. `engine_ended` and `kStartGrace` (1 s) stop a late StageStart re-beginning an ended scene.
 
-### OrgasmEngine: late StageStart re-began an ended scene (untested)
-- `Scene.psc`: `engine_ended`, set in `AnimationEnd` just before `OrgasmEngine.EndScene` (not for the generic scene), cleared in `Setup` / `Release`. `Engine_BeginScene` returns while it is set (Trace `--- skipped: scene ended`).
-- `OrgasmEngine.cpp`: `kStartGrace` (1 s). `Tick` skips a scene for 1 s after a fresh `BeginScene` (`sc.beganAt`), so `SetDomSlave` / `SetSceneBlocked` land before any orgasm test. Log once: `scene N start grace holds 0x… at X`.
+### WebUI
+- Derived AnimDB tags `cuddle` / `loving` (`cuddle_tags.json`, `loving_tags.json`), cuddle intent, `scIntentGrid`, description / tags column; `scRapeWhiteEffects`; `_pinned` rows from `_also_registries` stay out of filter counts; `SC.relaxChain` in the scene creator.
+- Description Editor reorder: pick + order in one commit (`DE.pendingSwitch.order`); a same-2-actor swap on SexLab 1.6x uses `thread.ChangePositions`, not `ChangeActors` (crash).
 
-### Punish panel: custom reason picked by another mod (SkyrimNet_DOM wheel)
-- `SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker(Actor, String modEvent)` (`OrgasmEngine::SetReasonPicker` / `GetReasonPicker`, kept on the actor's scene state). `Hud.cpp OnPunish` adds `reasonPicker` per actor.
-- `index.html` `punishRenderReason`: the reason pulldown stays. For such an object, its **custom** entry runs `punishRemember` and `window.onPunishReasonPick({object})` in place of the custom text dialog. `reopenPunishPanel({reason})` reopens on the kept values (`PUNISH_CFG`, `PUNISH_LAST`). A reason the object doesn't hold is a custom one.
-- `WebUI.cpp` listener `onPunishReasonPick`: hides the panel, sends the picker's mod event (strArg = object FormID, sender = object).
-- `SkyrimNet_SexLab_WebUI.Punish_Reopen(String reason)` (`Papyrus_WebUI.cpp`): invokes `reopenPunishPanel` and shows the WebUI.
-
-### WebUI (untested)
-- Derived AnimDB tag `cuddle` (`cuddle_tags.json`, by name too; `kCuddleTag`); `SC_FIXED_TAGS` adds `cuddle`; broad `cuddling` cluster adds spooning / spoon / snuggle(s/ing) / cuddles.
-- Derived AnimDB tag `loving` (`loving_tags.json`: loving, romance, romantic, lovemaking, sensual, intimate, passionate, lovingkiss; by name too; `kLovingTag`); `SC_FIXED_TAGS` adds `loving` after `cuddle`; broad `loving` cluster adds romantic / lovemaking / sensual / intimate / passionate.
-- Intent `cuddle`: `SC_INTENT_WORDS` uses `cuddle` (was `cuddling`); `SC_CUDDLE_SUPPRESS` red with touched flags saved in `SC.intentExtra`, restored by `scIntentWordsReset`.
-- `scIntentGrid`: rows = act (`SC_INTENT_ACT_ROWS` prepare, vaginal, oral, anal, clean), cols = `scCleanCandidates` index; CSS drops the 8-row column flow.
-- DE Actor table ▲▼: shown for every live position (`DE.animChanged` removed); `deMovePos` re-renders the Intent pulldown and the Actor table.
-- `cuddle_tags.json` adds `lappillow`.
-- `deMovePos` during a pending pick swaps `DE.pendingSwitch.order` (`dePendingActorOrder` returns it). `deSendPendingSwitch` merges the pick into `info.toCommitJson()` when there is a user order or the info is dirty: one commit, `_stage` 0, no seat fields with a user order. It then clears `dirty` / `pendingReorder`.
-- Anim tables: `SC.descColumn` (`scRenderDescColumnPulldown`) and `SC.descFilter` (`scOnDescFilterInput`, `scAnimMatchesDescFilter`, applied in `scFilterAnimsByHasDescription`). The chain step is skipped while it is set.
-- `ApplyWebUICommit` (SexLab 1.6x): a swap of the same 2 actors calls `LastStage_ApplyOrder` (`thread.ChangePositions`), not `ChangeActors` (null `MarkerRef` crash in `sslActorAlias.Snap` → `SexLabUtil.IsInPosition`). Trace `swap via ChangePositions ok:`.
-- `hud.html` `listMarker`: `'*'` on the selected row.
-- `LastStage_PresetJson` cuddle sends `intent: "cuddle"` (no any / suppress list); `deApplyListPreset` clears the words and calls `scApplyIntent(scIntentOption('cuddle'), true)`. `LastStage_Query` cuddle: `_must_tags` cuddle and suppress sexual, restrained, rape, necro, aggressive, spanking; new act `cuddle_wide` (old `_setting nonsexual` filter) is the fallback in `LastStage_PickRegistry`.
+### Diagnostics
+- New `VisibilityProbe`: `Visibility:` lines with alpha / disabled / 3D / culled per actor at stage change, scene end, and on change (2 s poll).
 
 ## 0.37.10
 

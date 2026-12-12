@@ -1,28 +1,33 @@
 # Changelog
 
-## Unreleased
+## [0.37.11](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11) — since [0.37.10](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10)
 
-### 2026-12-12 test feedback (built, untested)
-- **Final stage skipped after an orgasm:** a stage-follow move (`Engine_MoveStage` GoToStage) still turning when the orgasm's ending jump (`Ending_ToFinal` GoToStage(last)) went out swallowed the jump; the scene held on the second-to-last stage until Num 6. `Ending_StageStart` now re-sends the jump once (`ending_jump_retried`, trace `final jump lost`). SexLab 1.6x only (P+ uses SkipToSink).
-- **Swap kept the old description:** a two-actor swap (Description Editor ▲ + Done, last-stage order, PgUp / PgDn) now rebuilds the thread object (`PushThread`), so the prompt's description and names follow the new order at once instead of at the next stage.
-- **Solo default strategy:** a one-actor scene starts on Arouse self (was Passive: the normal default Arouse all needs a partner). Group scenes keep the role defaults (normal: Arouse all).
-- **Rape word:** turning rape white stops filtering the rape-related tags (`rape_tags.json`: aggressive, forced, ...) and spanking, sexual, cuddle and loving: red ones go grey, nothing turns red. Also when the victim default turns it white.
-- **Stage dwell (stage by enjoyment):** each stage plays its clip once (HKX duration, longest position; 4 s when unknown) before the next step forward. Presses had taken a solo staff scene from stage 1 to the orgasm in 13 s. The orgasm's jump to the final stage is unchanged.
-- **Continue after an orgasm ended the scene:** picking another animation from the last-stage menu reset enjoyment to 0, but the stall check kept the old high (97) and ended the scene after 30 s. The high now resets with the enjoyment.
-- **Visibility probe:** the SexLab log records each actor's alpha / disabled / 3D-loaded / culled state at every stage and scene end (`Visibility:`), and any change in between (2 s poll), for the invisible-actor bug.
-- **Selected list vs filter:** chain / in-thread animations the filter does not match show only in the selected list on top, not among the matches below, and no longer count in "animations N/M" (`_pinned` rows from `_also_registries`).
+### Scenes
+- **Final stage skipped after an orgasm (2026-12-12):** a stage-follow move (`Engine_MoveStage` GoToStage) still turning when the orgasm's ending jump (`Ending_ToFinal` GoToStage(last)) went out swallowed the jump; the scene held on the second-to-last stage until Num 6. `Ending_StageStart` now re-sends the jump once (`ending_jump_retried`, trace `final jump lost`). SexLab 1.6x only (P+ uses SkipToSink).
+- **Swap kept the old description (2026-12-12):** a two-actor swap (Description Editor ▲ + Done, last-stage order, PgUp / PgDn) now rebuilds the thread object (`PushThread`), so the prompt's description and names follow the new order at once instead of at the next stage.
+- **Solo default strategy (2026-12-12):** a one-actor scene starts on Arouse self (was Passive: the normal default Arouse all needs a partner). Group scenes keep the role defaults (normal: Arouse all).
+- **Stage dwell (stage by enjoyment) (2026-12-12):** each stage plays its clip once (HKX duration, longest position; 4 s when unknown) before the next step forward. Presses had taken a solo staff scene from stage 1 to the orgasm in 13 s. The orgasm's jump to the final stage is unchanged.
+- **Continue after an orgasm ended the scene (2026-12-12):** picking another animation from the last-stage menu reset enjoyment to 0, but the stall check kept the old high (97) and ended the scene after 30 s. The high now resets with the enjoyment.
 
-### 2026-12-07 session fixes (built, untested)
-- **NPC Stop never offered:** `SEXLAB_STOP` used PublicAPI decorators in eligibility, which SkyrimNet reads as empty (0 of 617 surfaces in all logs). Now native `get_faction_rank` on the victim faction (rank 1 = victim alone); the setting off unregisters the action.
-- **Agreed instructions ignored:** dialogue decisions now wait for the line's own thought, see the instruction the line answers ("Bob said to Nia: …"), and follow it when the answer agrees. The standing order's giver can replace it; an agreed change becomes a standing request.
-- **Punish menu:** the current strategy's reason is first and preselected.
-- **Scene creator empty:** an empty opening query drops rape, then bound, then sexual (before the gender downgrade).
+### NPC actions and dialogue
+- **NPC Stop never offered (2026-12-07):** `SEXLAB_STOP` used PublicAPI decorators in eligibility, which SkyrimNet reads as empty (0 of 617 surfaces in all logs). Now native `get_faction_rank` on the victim faction (rank 1 = victim alone); the setting off unregisters the action.
+- **Agreed instructions ignored (2026-12-07):** dialogue decisions now wait for the line's own thought, see the instruction the line answers ("Bob said to Nia: …"), and follow it when the answer agrees. The standing order's giver can replace it; an agreed change becomes a standing request.
+- **uuid errors in dialogue prompts (2026-12-12):** `0050_sexlab_activity.prompt` skips `thread.actors` records without a `uuid` (a slot snapshotted before `SetActor`), which had logged `actor_record.uuid not found` / `Invalid actor UUID`. Verbose logs `[SNSL DEBUG 0050] actor record without uuid skipped`.
 
-### Mini-game (untested)
+### Mini-game
 - **Standing orders (2026-12-06):** an agreed order / request (comply, give-in, DOM roll) is kept as the actor's standing order. Dialogue and plain-punishment decisions only leave it at `sexlab.minigame.order_break_confidence` (default 0.9; 0 = off); a break adds "<name> disobeyed <by>'s order to …" as a punish reason. The strategy decision push and `minigame_strategy.prompt` show the standing order. Before, a slave ordered to Arouse self was back on Passive / Deny self within ~40–70 s (30 s hold, then a p=0.66 dialogue answer).
 - **Unrelated punishments (2026-12-06):** a plain punishment whose reason is not the strategy (DOM's "showed disrespect") no longer tells the decision it is punished for the current strategy (it switched an obeying slave to Passive at p=0.83), and no longer counts toward `max_serial_punishment_rejects`.
+- **Punish menu (2026-12-07):** the current strategy's reason is first and preselected.
+- **Punish reason from another mod (2026-12-01):** `SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker(Actor, String modEvent)` lets a mod (SkyrimNet_DOM's wheel) pick the punish panel's **custom** reason: the entry hides the panel and sends the mod event (strArg = object FormID); `SkyrimNet_SexLab_WebUI.Punish_Reopen(String reason)` reopens the panel on the kept values.
 
-### WebUI (untested)
+### Orgasm engine
+- **Starting enjoyment cap (2026-12-06):** new manifest float `sexlab.enjoyment.seed_max` (default 25). `BeginScene` clamps the SexLab seed (arousal-derived in P+) to it, so an aroused actor no longer starts near 80 and orgasms at stage 1. Log `jitter … seed X (sexlab Y)`; the config line adds `seed_max=`.
+- **Late StageStart re-began an ended scene (2026-12-06):** `Scene.psc` sets `engine_ended` in `AnimationEnd` just before `OrgasmEngine.EndScene`; `Engine_BeginScene` returns while it is set (trace `--- skipped: scene ended`). `Tick` also skips a scene for 1 s after a fresh `BeginScene` (`kStartGrace`), so `SetDomSlave` / `SetSceneBlocked` land before any orgasm test.
+
+### WebUI
+- **Rape word (2026-12-12):** turning rape white stops filtering the rape-related tags (`rape_tags.json`: aggressive, forced, ...) and spanking, sexual, cuddle and loving: red ones go grey, nothing turns red. Also when the victim default turns it white.
+- **Selected list vs filter (2026-12-12):** chain / in-thread animations the filter does not match show only in the selected list on top, not among the matches below, and no longer count in "animations N/M" (`_pinned` rows from `_also_registries`).
+- **Scene creator empty (2026-12-07):** an empty opening query drops rape, then bound, then sexual (before the gender downgrade).
 - **cuddle filter word (2026-11-30):** new derived AnimDB tag `cuddle` (`cuddle_tags.json`: cuddle, cuddling, cuddles, spooning, spoon, snuggle, snuggling, snuggles, cuddlefrombehind, also as a whole name word; `AnimationDB.cpp` `kCuddleTag`). The fixed words now read sexual, vaginal, oral, anal, **cuddle**, bound, rape, necro. The broad `cuddling` synonym cluster also holds spooning / spoon / snuggle(s/ing) / cuddles.
 - **loving filter word (2026-11-30):** new derived AnimDB tag `loving` (`loving_tags.json`: loving, romance, romantic, lovemaking, sensual, intimate, passionate, lovingkiss, also as a whole name word; `AnimationDB.cpp` `kLovingTag`). SexLab's built-in packs tag their romantic animations `Loving`. The fixed words now read sexual, vaginal, oral, anal, cuddle, **loving**, bound, rape, necro. The broad `loving` synonym cluster also holds romantic / lovemaking / sensual / intimate / passionate.
 - **Cuddle intent (2026-11-30):** turns cuddle white and sexual, bound, rape, necro, aggressive and spanking red. The next pick puts the extra words and their auto defaults back (`SC_CUDDLE_SUPPRESS`, `SC.intentExtra`).
@@ -34,6 +39,9 @@
 - **Reorder crash fix (2026-11-30):** with SexLab 1.6x, a Description Editor ▲▼ that only swaps the same two actors now uses `thread.ChangePositions` (the PgUp / PgDn swap, `LastStage_ApplyOrder`) instead of `ChangeActors`. `ChangeActors` crashed in `SexLabUtil.dll` (`IsInPosition` with a None marker) after its aliases were cleared. Creature pairs keep their order.
 - **Last-stage list `*` (2026-11-30):** the selected line shows `*` (the next key starts it), next to `-` above and `+` below (`hud.html` `listMarker`).
 - **Cuddle line uses the cuddle intent (2026-11-30):** opening the editor from the list's cuddle line applies the Intent pulldown's cuddle pick (preset `intent: "cuddle"`, `deApplyListPreset`). The automatic pick requires the derived `cuddle` tag and suppresses sexual, restrained, rape, necro, aggressive and spanking. If nothing matches, it falls back to the old `nonsexual` filter (`cuddle_wide`).
+
+### Diagnostics
+- **Visibility probe (2026-12-12):** the SexLab log records each actor's alpha / disabled / 3D-loaded / culled state at every stage and scene end (`Visibility:`), and any change in between (2 s poll), for the invisible-actor bug.
 
 ## [0.37.10](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10) — since [0.37.9](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.9)
 

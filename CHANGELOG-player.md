@@ -1,40 +1,45 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
-## Unreleased
+## 0.37.11
 
-### Fixes from the 2026-12-12 test (untested)
-- A scene could stop on the second-to-last stage after the orgasm instead of going to the last stage (you had to press Num 6). It now moves on to the last stage
+### Scenes
+- After an orgasm the scene goes on to the last stage (it could hold on the one before until Num 6)
 - After swapping two actors, the scene's description uses the new order right away
-- A solo scene now starts on **Arouse self** (it used to start Passive). Group scenes still start on **Arouse all**
-- Scene menu: turning **rape** on stops filtering out rape-related tags (aggressive, forced, ...) and **spanking**, **sexual**, **cuddle** and **loving**
-- Scenes whose stages follow enjoyment play each stage's animation through at least once before moving on, even when you press a lot. An orgasm still goes straight to the last stage
-- Picking another animation after an orgasm ("continue") no longer ends the new animation after 30 seconds
-- Scene menu / Description Editor: animations in your selected list stay at the top, but the list below only shows animations that match the filter
+- A solo scene starts on **Arouse self** (was Passive). Group scenes still start on **Arouse all**
+- Stages that follow enjoyment play their animation through once before moving on
+- Picking another animation after an orgasm ("continue") no longer ends it after 30 seconds
 
-### Fixes from the 2026-12-07 test (untested)
-- NPCs can stop a scene again when told to (the Stop action was never offered). A victim alone in a scene, such as forced masturbation, can stop it. Turning **Allow NPCs to stop a scene** back on now needs a save and reload
-- An NPC who agrees to an instruction in dialogue ("focus on your pleasure", "stop") now changes what they do, and keeps doing it. A new instruction from whoever gave an order replaces that order
+### NPC actions and dialogue
+- NPCs can stop a scene again when told to; a victim alone in a scene can stop it too
+- Turning **Allow NPCs to stop a scene** back on needs a save and reload
+- An NPC who agrees to an instruction in dialogue now does it, and keeps doing it
+- Fixed uuid errors in the SkyrimNet log from the SexLab activity prompt
+
+### Mini-game
+- An NPC who agrees to (or gives in to) an order keeps following it instead of drifting back
+- Only a clearly defiant answer breaks an order; "disobeyed your order" becomes a punish reason
+- New setting **Order break confidence** (default 0.9, 0 = off)
+- Punishing for something unrelated no longer makes the NPC drop the ordered strategy
 - Punish menu: what the NPC is doing now is listed first and picked by default
+
+### Orgasm engine
+- Aroused actors no longer start a scene near orgasm: new setting **Starting enjoyment cap** (25)
+- Fixed: an ended scene could start again on a late stage event
+
+### WebUI
+- Scene menu: turning **rape** on stops filtering related words (aggressive, forced, spanking, ...)
+- Animations in your selected list stay on top; the list below only shows filter matches
 - Scene creator: when nothing matches, it drops rape, then bound, then sexual until something does
-
-### Mini-game (untested)
-- Once an NPC agrees to an order (or gives in to one), they keep doing it instead of drifting back to Passive or Deny a minute later. Only a clearly defiant answer breaks it, and then "disobeyed your order" becomes a punishment reason. New setting **Order break confidence** (default 0.9, 0 = off).
-- Punishing for something unrelated (e.g. disrespect) no longer makes the NPC drop the strategy you ordered, and no longer counts toward the serial-rejects limit
-
-### WebUI (untested)
-- New **cuddle** filter word: finds cuddling, spooning and snuggling animations
+- New **cuddle** filter word (cuddling, spooning, snuggling); lap pillow animations count as cuddle
 - New **loving** filter word: finds loving, romantic and sensual animations
 - New **cuddle** intent: cuddle on; sexual, bound, rape, necro, aggressive and spanking off
 - Intent menu is now a grid: one row per act, one column per actor
-- Description Editor: the actor ▲▼ arrows also work after you pick another animation
-- Lap pillow animations count as cuddle
-- Description Editor: reordering actors after picking an animation no longer switches back to the old one
+- Description Editor: actor ▲▼ work after picking another animation, without switching back
 - Animation tables: the description column can show tags instead, and has a text filter
-- Fixed a crash when swapping two actors in the Description Editor without picking another animation (SexLab 1.6x)
-- Last-stage list: the selected line is marked with `*`
-- Last-stage list: the cuddle line uses the cuddle intent (cuddle on; sexual, bound, rape, necro, aggressive and spanking off)
+- Fixed a crash when swapping two actors in the Description Editor (SexLab 1.6x)
+- Last-stage list: the selected line is marked `*`; the cuddle line uses the cuddle intent
 
 ## 0.37.10
 
