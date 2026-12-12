@@ -1,5 +1,22 @@
 # Knowledgebase
 
+## Stall check ended a continue after an orgasm; stages rushed by presses (2026-12-12, built, untested in game)
+
+Record: [checkpoints/2026-12-12-test-feedback-handoff/checkpoint-02.md](checkpoints/2026-12-12-test-feedback-handoff/checkpoint-02.md).
+
+- **Symptom 1:** after a solo orgasm, the last-stage menu's continue picked `GS_Masturbation03`. The new animation stayed on 1/5 and ended after ~110 s: `no enjoyment increase for 30s ... stall enjoyment=3.3 high=97.0`.
+- **Cause 1:** `ClearAfterglow` set enjoyment to 0 but left `StallCheck`'s high-water mark at the pre-orgasm 97, so nothing counted as a new high. **Fix:** the reset zeroes the mark and restarts the clock; a draining afterglow takes the mark down with it. **Rule:** whatever resets enjoyment must reset `stallMark` too.
+- **Symptom 2:** HUD-driven presses (+2.4 each), the +5 stage spike and `SexLab added 13` took a solo staff scene from stage 1 to the orgasm in 13 s; stage by enjoyment only waited 4 s per stage.
+- **Fix 2:** a forward step waits for the stage's clip to play once (`AniDescriber::StageClipSeconds`, HKX duration via `AnimationDB::GetPlayback`; 4 s fallback, 60 s cap). The orgasm's jump to the final stage is still immediate (user's call). `AnimRow.anim_events` is stripped, so use `GetPlayback` for stage clips.
+
+## Final jump lost under a stage-follow GoToStage (2026-12-12, built, untested in game)
+
+Record: [checkpoints/2026-12-12-test-feedback-handoff/checkpoint-01.md](checkpoints/2026-12-12-test-feedback-handoff/checkpoint-01.md).
+
+- **Symptom:** solo `B_B_FMastStaff` (6 stages): `StageFollowPrimary 4 -> 5/6`, 0.25 s later the orgasm, `Ending_ToFinal GoToStage 5 -> 6`, then `StageStart 5/6` and nothing more: the scene held on 5/6 until Num 6.
+- **Cause:** SexLab 1.6x `GoToStage` while an earlier `GoToStage` is still turning the stage: the earlier stage's StageStart wins and the second target is dropped. `thread.Stage` already read 5, so the jump looked sent.
+- **Fix:** `Ending_StageStart` re-sends `GoToStage(last)` once while `ending_hold_pending` and the stage is below the last (same animation; non-P+). **Rule:** never assume a GoToStage sent during a stage change lands; check on the next StageStart.
+
 ## SkyrimNet memory model refused DOM / non-con content (2026-12-12, SkyrimNet config, not this mod)
 
 Record: [checkpoints/2026-12-12-log-strangeness/checkpoint-03.md](checkpoints/2026-12-12-log-strangeness/checkpoint-03.md).
@@ -172,7 +189,7 @@ Record: [checkpoints/2026-11-13-forever/checkpoint-02.md](checkpoints/2026-11-13
 - **Fix (ours, built):** `Scene.AnimationStart` returns when the thread has ended (not prepare/advancing/animating/refresh) (log `late start on ended thread … ignored`), and again right before `Engine_BeginScene` (log `thread ended during start`). Before this, the engine logged `began scene N` right after `ended scene N`.
 - **Fix (ours, built):** `Scene_Manager.GetSceneByThread` adopts a thread only once per tid (`adopt_started`, real-time stamp, 20 s stale). Other callers wait up to 10 s (log `adoption in progress, waiting`) and return the adopted scene. Before this, 4 racing callers each claimed a creator and ran `Setup` on the same pool scene.
 
-## An actor turned invisible mid-scene; no log records it (2026-11-11, 2026-11-13, 2026-11-15, open, logs gathered)
+## An actor turned invisible mid-scene; no log records it (2026-11-11, 2026-11-13, 2026-11-15, 2026-12-12, open, probe built)
 
 Record: [checkpoints/invisible/README.md](checkpoints/invisible/README.md). Logs: `checkpoints/invisible/logs/2026-11-11-19-39-26/`, `checkpoints/invisible/logs/2026-11-13-09-16-09/`, `checkpoints/invisible/logs/2026-11-15-15-30-57/`.
 
@@ -184,7 +201,8 @@ Record: [checkpoints/invisible/README.md](checkpoints/invisible/README.md). Logs
 - **Rule:** no current log (ours, SkyrimNet, Papyrus) shows actor visibility. Our code never checks alpha, 3D or disabled state, and DOM's `SetAlpha` calls don't log. Get the time from the user, then look around it for overlay syncs (SlaveTats / NiOverride), alpha-changing mods and actor resets.
 - **Suspect, not proven:** all three times, a SlaveTats sync removing `Makeup Tears N` (`DOMTears`) cleared every overlay slot in reverse order and never logged `Synchronization complete`; Healing Hands visuals (2 effect shaders) hit her seconds later. A NiOverride signature mismatch at load (`GetNodeTransformScaleMode`) is also present both times.
 - **Workaround:** DOM MCM "Fix unresponsive or invisible actor" or the DOM fixme hotkey (`DOM_Keys.DOMDoFixMe` → `DOM_Actor.SpecialReset`: Disable, Enable, `SetAlpha(1.0)`). SkyrimNet_DOM's API doesn't expose it.
-- **Future probe:** CommonLib has `Actor::GetAlpha()`, `TESObjectREFR::IsDisabled()`, `Is3DLoaded()` and `Get3D()->GetAppCulled()`.
+- **Example 4 (2026-12-12 15:22:51):** solo `GS_Masturbation03`, right after the gate orgasm's jump to 5/5 (`OrgasmStart`). No tears sync and no Healing Hands this time, so those two are not required. Logs: `checkpoints/invisible/logs/2026-12-12-15-44-18/`.
+- **Probe (built 2026-12-12):** `VisibilityProbe` logs `Visibility: scene N stage|end at … alpha= disabled= 3d= culled=` for every actor at each stage change and scene end, and `Visibility: scene N changed …` when the 2 s poll sees a change. The next vanish shows which flag flipped and when.
 
 ## Solo scene picked the other sex's animation (2026-11-11, built, untested in game)
 

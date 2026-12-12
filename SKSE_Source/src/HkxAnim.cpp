@@ -808,6 +808,19 @@ namespace HkxAnim
         return ParseSkeleton(data, objects, out);
     }
 
+    bool ReadDuration(const std::vector<uint8_t>& anim_bytes, float& secs)
+    {
+        std::vector<uint8_t> data;
+        std::unordered_map<uint32_t, std::string> objects;
+        if (!ParsePackfile(anim_bytes, data, objects))
+            return false;
+        SplineAnim anim;
+        if (!ParseBindingAndAnim(data, objects, anim) || !(anim.duration > 0.f))
+            return false;
+        secs = anim.duration;
+        return true;
+    }
+
     bool SampleAnimation(const std::vector<uint8_t>& anim_bytes, const Skeleton& skeleton, float t01, Pose& out)
     {
         std::vector<uint8_t> data;

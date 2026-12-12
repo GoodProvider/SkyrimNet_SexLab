@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 2026-12-12 test feedback (built, untested)
+- **Final stage skipped after an orgasm:** a stage-follow move (`Engine_MoveStage` GoToStage) still turning when the orgasm's ending jump (`Ending_ToFinal` GoToStage(last)) went out swallowed the jump; the scene held on the second-to-last stage until Num 6. `Ending_StageStart` now re-sends the jump once (`ending_jump_retried`, trace `final jump lost`). SexLab 1.6x only (P+ uses SkipToSink).
+- **Swap kept the old description:** a two-actor swap (Description Editor ▲ + Done, last-stage order, PgUp / PgDn) now rebuilds the thread object (`PushThread`), so the prompt's description and names follow the new order at once instead of at the next stage.
+- **Solo default strategy:** a one-actor scene starts on Arouse self (was Passive: the normal default Arouse all needs a partner). Group scenes keep the role defaults (normal: Arouse all).
+- **Rape word:** turning rape white stops filtering the rape-related tags (`rape_tags.json`: aggressive, forced, ...) and spanking, sexual, cuddle and loving: red ones go grey, nothing turns red. Also when the victim default turns it white.
+- **Stage dwell (stage by enjoyment):** each stage plays its clip once (HKX duration, longest position; 4 s when unknown) before the next step forward. Presses had taken a solo staff scene from stage 1 to the orgasm in 13 s. The orgasm's jump to the final stage is unchanged.
+- **Continue after an orgasm ended the scene:** picking another animation from the last-stage menu reset enjoyment to 0, but the stall check kept the old high (97) and ended the scene after 30 s. The high now resets with the enjoyment.
+- **Visibility probe:** the SexLab log records each actor's alpha / disabled / 3D-loaded / culled state at every stage and scene end (`Visibility:`), and any change in between (2 s poll), for the invisible-actor bug.
+- **Selected list vs filter:** chain / in-thread animations the filter does not match show only in the selected list on top, not among the matches below, and no longer count in "animations N/M" (`_pinned` rows from `_also_registries`).
+
 ### 2026-12-07 session fixes (built, untested)
 - **NPC Stop never offered:** `SEXLAB_STOP` used PublicAPI decorators in eligibility, which SkyrimNet reads as empty (0 of 617 surfaces in all logs). Now native `get_faction_rank` on the victim faction (rank 1 = victim alone); the setting off unregisters the action.
 - **Agreed instructions ignored:** dialogue decisions now wait for the line's own thought, see the instruction the line answers ("Bob said to Nia: …"), and follow it when the answer agrees. The standing order's giver can replace it; an agreed change becomes a standing request.

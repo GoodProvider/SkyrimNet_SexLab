@@ -4,6 +4,16 @@ Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
 ## Unreleased
 
+### 2026-12-12 test feedback (built, untested)
+- `Scene.Ending_StageStart`: same animation, `ending_hold_pending`, stage below its last (non-P+): the final jump was lost under a stage-follow GoToStage; re-send `GoToStage(Engine_StageCount())` once (`ending_jump_retried`, reset by `Ending_ToFinal`, `Ending_Rearm` and the scene reset).
+- `Scene.LastStage_ApplyOrder` (on success) and `HotkeyChangePositions` (on change) call `PushThread()`: `thread_obj` description / names and `Threads_Set` positions follow the swap.
+- `OrgasmEngine::RoleDefault`: a 1-actor scene returns `kSelfish` (Arouse self) when allowed, before the role settings.
+- `Papyrus_WebUI.cpp` `HandleAnimDbQuery` anims: rows added from `_also_registries` carry `_pinned: true`. `index.html`: `deOnFilterAnimsResult` caches them for the chain head but drops them from `DE.filterAnims` / count / empty checks; Scene Menu ('a') keeps only pinned in-thread rows (top section) and leaves them out of the count and empty checks.
+- `index.html` `scRapeWhiteEffects` (`SC_RAPE_RELATED` = `rape_tags.json` minus rape, plus `SC_RAPE_UNFILTER` spanking / sexual / cuddle / loving): rape turning white (click in `scCycleTagToggle`, victim auto default in `scApplyRapeDefault`) greys those words when red, turns nothing red, and calls `scIntentAfterWordClick` when an intent word changed.
+- `HkxAnim::ReadDuration`; `AniDescriber::StageClipSeconds(registry)` (always compiled, cached per registry, log `AniDescriber: clip lengths`): per legacy stage, the longest clip over positions from `AnimationDB::GetPlayback` (`stages[i].hkx`, else the event via the file index). `OrgasmEngine::SetStageInputs` stores it (`SceneState::stageClipSecs`, computed before `g_lock`); `StageFollowPrimary` steps forward only after `max(kStageStepMinSecs, min(clip, 60 s))` on the stage. The `stage follows` line adds `clip=` / `on=`.
+- `OrgasmEngine::ClearAfterglow` zeroes `stallMark` and restarts `stallRiseAt`; `StallCheck` lets the mark follow a draining bar (`afterglow`). Before, a continue after an orgasm kept the old high and `Engine_EndStalled` fired after 30 s.
+- New `VisibilityProbe` (`Snapshot` from `OrgasmEngine::SetStage` on change and `EndScene`, via `TaskPost`; `Poll` from the engine tick every 2 s, logging changes or a first hidden state): `Visibility: scene N … alpha= disabled= 3d= culled=`.
+
 ### 2026-12-07 session fixes (built, untested)
 - `SEXLAB_STOP`: eligibility is native only (`get_faction_rank SkyrimNet_SexLab_Faction_Victim != 0`); `Scene.ReconcileVictimFactions` sets rank 1 for a victim alone in the scene, else 0. `sexlab.actions.npc_stop_allowed` off unregisters the action (`MCM.ApplyStopAction`). It was never eligible before: SkyrimNet eligibility reads PublicAPI decorators as empty (KNOWLEDGEBASE).
 - `StrategyDecision`: dialogue decisions are deferred (`g_dialogueDeferred`, `Tick`) until the line's thought arrives or 0.75 s, so `latest_thought` is the line's own. `BuildTimeline` finds the instruction the focus's newest line answers; push adds `instruction_by`, `instruction_text`, `instruction_from_standing`; timeline lines with a target read "X said to Y: …". `DecisionInput::instructionBy` / `instructionByName`.

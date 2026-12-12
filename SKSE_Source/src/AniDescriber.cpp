@@ -14,6 +14,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <fstream>
 #include <initializer_list>
 #include <mutex>
@@ -1253,6 +1254,51 @@ CREATE TABLE IF NOT EXISTS animinfo (
         if (!row)
             return "{}";
         return SafeDump(EnsurePayload(*row), 2);
+    }
+
+    std::vector<float> StageClipSeconds(const std::string& registry)
+    {
+        static std::unordered_map<std::string, std::vector<float>> s_clips;  // under g_mutex
+        if (registry.empty())
+            return {};
+        const auto key = Lower(registry);
+        {
+            std::lock_guard lock(g_mutex);
+            if (const auto it = s_clips.find(key); it != s_clips.end())
+                return it->second;
+        }
+        const auto pb = AnimationDB::GetPlayback(registry);
+        if (!pb || pb->nodes.empty())
+            return {};
+        int maxStage = 0;
+        for (const auto& n : pb->nodes)
+            maxStage = std::max(maxStage, n.n);
+        std::vector<float> secs(static_cast<size_t>(std::max(0, maxStage)), 0.f);
+        std::lock_guard lock(g_mutex);
+        for (size_t i = 0; i < pb->nodes.size(); ++i) {
+            const int stage = pb->nodes[i].n;
+            if (stage < 1)
+                continue;
+            float longest = 0.f;
+            for (const auto& pos : pb->positions) {
+                if (i >= pos.stages.size())
+                    continue;
+                const auto& st = pos.stages[i];
+                std::vector<uint8_t> bytes;
+                if (!LoadResourceBytes(st.hkx, bytes) && !LoadClipBytes(st.event, bytes))
+                    continue;
+                float d = 0.f;
+                if (HkxAnim::ReadDuration(bytes, d))
+                    longest = std::max(longest, d);
+            }
+            secs[static_cast<size_t>(stage - 1)] = longest;
+        }
+        std::string list;
+        for (size_t i = 0; i < secs.size(); ++i)
+            list += std::format("{}{:.1f}", i ? ", " : "", secs[i]);
+        webui_log::info("AniDescriber: clip lengths '{}' [{}]", registry, list);
+        s_clips[key] = secs;
+        return secs;
     }
 
     void Invalidate(const std::string& registry)

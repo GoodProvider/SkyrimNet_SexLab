@@ -951,7 +951,7 @@ schema:
     - name: "Default strategy (normal)"
       path: "sexlab.minigame.default_strategy_normal"
       type: "select"
-      description: "Fallback strategy for NPCs in consensual scenes: used until the decision model's first pick arrives, and always when no decisions provider is set up."
+      description: "Fallback strategy for NPCs in consensual scenes: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
       options:
         - "Arouse all"
         - "Arouse self"
@@ -964,7 +964,7 @@ schema:
     - name: "Default strategy (aggressor)"
       path: "sexlab.minigame.default_strategy_aggressor"
       type: "select"
-      description: "Fallback strategy for aggressors: used until the decision model's first pick arrives, and always when no decisions provider is set up."
+      description: "Fallback strategy for aggressors: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
       options:
         - "Arouse self"
         - "Arouse all"
@@ -977,7 +977,7 @@ schema:
     - name: "Default strategy (victim)"
       path: "sexlab.minigame.default_strategy_victim"
       type: "select"
-      description: "Fallback strategy for victims: used until the decision model's first pick arrives, and always when no decisions provider is set up."
+      description: "Fallback strategy for victims: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
       options:
         - "Passive"
         - "Deny self"

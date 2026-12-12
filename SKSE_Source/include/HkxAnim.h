@@ -47,6 +47,8 @@ namespace HkxAnim
     /// Sample animation at t in [0,1] of duration (0.5 = mid-clip). pose.world matches skeleton bones.
     bool SampleAnimation(const std::vector<uint8_t>& anim_bytes, const Skeleton& skeleton, float t01,
         Pose& out);
+    /// Clip length in seconds (hkaAnimation duration). False when the file does not parse.
+    bool ReadDuration(const std::vector<uint8_t>& anim_bytes, float& secs);
     int FindBone(const Pose& pose, const std::string& name);
     Vec3 BoneWorldPos(const Pose& pose, int bone);
 }

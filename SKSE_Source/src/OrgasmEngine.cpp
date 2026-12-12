@@ -1,12 +1,14 @@
 #include "OrgasmEngine.h"
 
 #include "Aid.h"
+#include "AniDescriber.h"
 #include "AnimEngineOrgasm.h"
 #include "Config.h"
 #include "Hud.h"
 #include "NarrationQueue.h"
 #include "NarrationTiming.h"
 #include "StrategyDecision.h"
+#include "VisibilityProbe.h"
 #include "WebUI_Log.h"
 #include "InjuryEngine.h"
 
@@ -64,6 +66,7 @@ namespace OrgasmEngine
         constexpr double kRestSecs = 2.0;           // NPC strategy: rest after running out of stamina / magicka
         constexpr double kStageBackMinSecs = 3.0;   // stage by enjoyment: time on a stage before it may move back
         constexpr double kStageStepMinSecs = 4.0;   // stage by enjoyment: time on a stage before the next step forward
+        constexpr double kStageClipMaxSecs = 60.0;  // cap on a stage's clip length (a bad HKX parse)
         // DOM slave stages (StageFollowPrimary). Handler_DOM.DomLevel is arousal x 0.24 below DOM arousal 100, so the
         // impossible stages span level 0..25; at DOM arousal 100 she can become aroused, and once aroused the same
         // StepRoll may melt her, so the second-to-last stage starts kDomLeadSteps passive arousals before 100.
@@ -276,6 +279,9 @@ namespace OrgasmEngine
             double staleSince = 0.0;
             // Stage timers (SexLab's GetTimer rule) from SetStageTimers.
             std::vector<float> stageSecs;
+            // Clip length per stage (AniDescriber::StageClipSeconds, index 0 = stage 1): stage by enjoyment steps
+            // forward only after the stage's clip played once (2026-12-12).
+            std::vector<float> stageClipSecs;
             float targetSecs = 0.0f;
             float baseRate = 0.0f;  // 0: no timers, kFallbackRate
             bool leadIn = false;
@@ -715,6 +721,7 @@ namespace OrgasmEngine
         // Num 4's free drain (afterglowFree) keeps going unless all (a new animation).
         void ClearAfterglow(SceneState& sc, bool all = false)
         {
+            bool cleared = false;
             for (const auto id : sc.actors) {
                 auto at = g_actors.find(id);
                 if (at == g_actors.end() || !at->second.afterglow || (at->second.afterglowFree && !all)) {
@@ -726,8 +733,15 @@ namespace OrgasmEngine
                 st.afterglowFrom = 0.0f;
                 st.holdMark = -1;
                 st.enjoyment = 0.0f;
+                st.stallMark = 0.0f;      // StallCheck: a new high counts from 0 again
                 st.lastMirrored = -1000;  // mirror the 0 on the next tick
                 webui_log::info("OrgasmEngine: {:#x} left the last stage, enjoyment 0", id);
+                cleared = true;
+            }
+            // A continue after the orgasm (2026-12-12 log): the old high (97) stayed and the stall check ended the
+            // new animation after 30 s. Restart the stall count with the reset.
+            if (cleared) {
+                sc.stallRiseAt = Now();
             }
             sc.inLastStage = false;
             sc.lastStageElapsed = 0.0;
@@ -1448,9 +1462,13 @@ namespace OrgasmEngine
             }
         }
 
-        // Role default, ignoring Non-sexual.
+        // Role default, ignoring Non-sexual. A solo scene always starts on Arouse self (2026-12-12): the role
+        // defaults (Arouse all for normal) need a partner, so solo actors used to fall back to Passive.
         Strategy RoleDefault(const SceneState& sc, const ActorState& st)
         {
+            if (sc.actors.size() == 1 && StrategyAllowed(sc, st, Strategy::kSelfish)) {
+                return Strategy::kSelfish;
+            }
             Strategy s = g_settings.defaultNormal;
             if (st.role == Role::kAggressor) {
                 s = g_settings.defaultAggressor;
@@ -2335,7 +2353,9 @@ namespace OrgasmEngine
                     continue;
                 }
                 ActorState& st = at->second;
-                if (orgasmed || st.enjoyment > st.stallMark + kStallMinRise) {
+                // A draining bar (afterglow, Num 4's free drain) takes the mark down with it, so the gain after it
+                // counts as new highs.
+                if (orgasmed || st.afterglow || st.enjoyment > st.stallMark + kStallMinRise) {
                     st.stallMark = st.enjoyment;
                     sc.stallRiseAt = now;
                 }
@@ -2365,8 +2385,10 @@ namespace OrgasmEngine
         // 100 x (k-1) / (N-1)) and the last stage is the orgasm's. Moves both ways, never while paused, in the final
         // stage, once the primary has orgasmed, or while a gate is passing. A move back needs kStageBackMinSecs on the
         // stage, so enjoyment hovering at a threshold cannot flip it every tick. stageFloor: the stage's own timer went
-        // past the band; do not undo that. Forward goes one stage at a time, kStageStepMinSecs on each, so a band jump
-        // (1 -> 4) plays every stage in between instead of cutting straight there (2026-11-15 log: 1 -> 3/5 at once).
+        // past the band; do not undo that. Forward goes one stage at a time, so a band jump (1 -> 4) plays every stage
+        // in between instead of cutting straight there (2026-11-15 log: 1 -> 3/5 at once). Each stage plays its clip
+        // once first (stageClipSecs; kStageStepMinSecs when unknown, at least that): 2026-12-12, presses took a solo
+        // staff scene from stage 1 to the orgasm in 13 s. The orgasm's jump to the final stage is not held.
         // Except a DOM primary's move into the second-to-last stage: one move, since the melt may follow at once.
         void StageFollowPrimary(SceneState& sc, RE::FormID primary, Effects& fx, double now)
         {
@@ -2417,8 +2439,13 @@ namespace OrgasmEngine
             if (target == sc.stage) {
                 sc.stageSnap = false;
             }
+            double stepMin = kStageStepMinSecs;
+            if (sc.stage >= 1 && static_cast<std::size_t>(sc.stage) <= sc.stageClipSecs.size()) {
+                const double clip = sc.stageClipSecs[static_cast<std::size_t>(sc.stage - 1)];
+                stepMin = std::max(stepMin, std::min(clip, kStageClipMaxSecs));
+            }
             if (target > sc.stage && !(st.dom && target == last)) {
-                if (sc.stageElapsed < kStageStepMinSecs) {
+                if (sc.stageElapsed < stepMin) {
                     return;
                 }
                 target = sc.stage + 1;
@@ -2429,8 +2456,9 @@ namespace OrgasmEngine
             }
             webui_log::info(
                 "OrgasmEngine: scene {} stage follows {:#x} enjoyment={:.1f} dom={} chance={:.3f} arousal={:.1f} lead={:.1f} "
-                "band={} floor={}: {} -> {}/{}",
-                sc.sid, primary, st.enjoyment, st.dom, st.domChance, st.domArousal, lead, band, sc.stageFloor, sc.stage,
+                "band={} floor={} clip={:.1f}s on={:.1f}s: {} -> {}/{}",
+                sc.sid, primary, st.enjoyment, st.dom, st.domChance, st.domArousal, lead, band, sc.stageFloor, stepMin,
+                sc.stageElapsed, sc.stage,
                 target, sc.stageCount);
             sc.stageMoveTarget = target;
             sc.stageMoveAt = now;
@@ -2463,6 +2491,7 @@ namespace OrgasmEngine
                         continue;
                     }
                     sc.staleSince = 0.0;
+                    VisibilityProbe::Poll(sid, sc.actors, now);
                     if (now - sc.beganAt < kStartGrace) {
                         if (!sc.startGraceLogged) {
                             for (const auto id : sc.actors) {
@@ -3412,6 +3441,9 @@ namespace OrgasmEngine
             sc.finalStageAt = Now();
             sc.finalElapsed = 0.0;
         }
+        if (changed) {
+            VisibilityProbe::Snapshot(sid, "stage", stage, stageCount, sc.actors);
+        }
     }
 
     void SetStageTimers(std::int32_t sid, const std::vector<float>& stageSecs, bool leadIn)
@@ -3630,6 +3662,8 @@ namespace OrgasmEngine
     void SetStageInputs(std::int32_t sid, const std::vector<RE::Actor*>& positions,
         const std::vector<std::int32_t>& genders, bool femdom, const std::string& registry)
     {
+        // Before g_lock: a cache miss reads the stage clips (HKX files).
+        std::vector<float> clips = AniDescriber::StageClipSeconds(registry);
         std::lock_guard lock(g_lock);
         const auto it = g_scenes.find(sid);
         if (it == g_scenes.end()) {
@@ -3669,6 +3703,7 @@ namespace OrgasmEngine
             webui_log::info("OrgasmEngine: scene {} stage inputs animation '{}' femdom={}", sid, registry, femdom);
         }
         sc.stageInputsKnown = true;
+        sc.stageClipSecs = std::move(clips);
         sc.stageFemdom = femdom;
         sc.stageRegistry = registry;
     }
@@ -5620,6 +5655,9 @@ namespace OrgasmEngine
         Effects fx;
         {
             std::lock_guard lock(g_lock);
+            if (const auto it = g_scenes.find(sid); it != g_scenes.end()) {
+                VisibilityProbe::Snapshot(sid, "end at", it->second.stage, it->second.stageCount, it->second.actors);
+            }
             DropSceneLocked(sid, fx);
         }
         webui_log::info("OrgasmEngine: ended scene {}", sid);

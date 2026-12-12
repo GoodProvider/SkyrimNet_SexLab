@@ -76,6 +76,8 @@ float back_until = 0.0
 float back_next_at = 0.0
 bool ending_holding = false
 bool ending_hold_pending = false
+; Ending_StageStart re-sent a lost final jump once (reset by Ending_ToFinal / the ending resets).
+bool ending_jump_retried = false
 float ending_hold_started = 0.0
 float ending_orgasm_at = 0.0
 ; Ending_Poll: when the final stage's drain first read 0 (0.0 = not yet), the waiting state last logged, and a
@@ -2407,6 +2409,7 @@ Function Ending_Reset()
     ending_mid = false
     ending_holding = false
     ending_hold_pending = false
+    ending_jump_retried = false
     ending_hold_started = 0.0
     ending_orgasm_at = 0.0
     ending_drained_at = 0.0
@@ -3251,6 +3254,7 @@ EndFunction
 
 Function Ending_ToFinal()
     ending_done = true
+    ending_jump_retried = false
     ending_orgasm_at = Utility.GetCurrentRealTime()
     ending_drained_at = 0.0
     ending_wait_log = ""
@@ -3283,6 +3287,15 @@ Function Ending_StageStart()
         ending_holding = false
         list_held_timer = false
         Ending_Rearm()
+    endif
+    ; Same animation, stage below its last while the final jump is pending: a stage-follow GoToStage
+    ; (Engine_MoveStage) was still turning when Ending_ToFinal sent GoToStage(count), and its StageStart won
+    ; (2026-12-12: B_B_FMastStaff 4 -> 5, jump 5 -> 6 lost, held on 5/6). Send the jump again, once.
+    if ending_hold_pending && !ending_jump_retried && !pending_animation_change && !IsSexLabPPlus() && thread != None && thread.Animation != None && !thread.LeadIn && thread.Stage < Engine_StageCount()
+        ending_jump_retried = true
+        Trace("Ending_StageStart", "--- final jump lost (stage turned under it), GoToStage "+thread.Stage+" -> "+Engine_StageCount())
+        thread.GoToStage(Engine_StageCount())
+        return
     endif
     Victim_StageStart()
     ; A new animation started while the gate hold was active: the engine already dropped gateAwait /
@@ -4343,6 +4356,10 @@ bool Function LastStage_ApplyOrder(Actor[] want)
     thread.ChangePositions(false)
     bool ok = thread.Positions[0] == want[0]
     Trace("LastStage_ApplyOrder", "pos0 "+GetDisplayName(want[0])+" swapped:"+ok)
+    if ok
+        ; The prompt's description and names (thread_obj) read the slots: rebuild them now, not at the next stage.
+        PushThread()
+    endif
     return ok
 EndFunction
 
@@ -5463,6 +5480,7 @@ Function Ending_Rearm()
         ending_target = SkyrimNet_SexLab_OrgasmEngine.GetOrgasmCount(ending_actor) + 1
     endif
     ending_hold_pending = false
+    ending_jump_retried = false
     ending_watching = false
     ending_watch_anim = None
     ; The engine's copy too: its end hold (NoteEndReached) and early final roll read the new target.
@@ -9859,6 +9877,8 @@ Function HotkeyChangePositions(bool backwards)
         return
     endif
     AlignActors()
+    ; The prompt's description and names (thread_obj) read the slots: rebuild them now, not at the next stage.
+    PushThread()
     int level = NarrationLevel("sexlab.narration.position_level")
     ; Saved configs from before position_level: the old bool off means silent.
     if level <= 0 || !SkyrimNetApi.GetConfigBool("Plugin_SkyrimNet_SexLab", "sexlab.hud.pos_narration", true)

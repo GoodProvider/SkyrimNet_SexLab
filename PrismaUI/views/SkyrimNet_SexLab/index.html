@@ -12352,7 +12352,27 @@
             SC.suppress = SC.suppress.filter(t => t !== 'rape');
             (victim ? SC.tags : SC.suppress).push('rape');
             SC.rapeAuto = true;
+            if (victim) scRapeWhiteEffects();
             return true;
+        }
+
+        // rape_tags.json without rape itself: the tags AnimDB derives the rape word from.
+        const SC_RAPE_RELATED = ['aggressive', 'forced', 'fbrape', 'assault', 'defeated', 'conquering', 'aggressivedefault'];
+
+        // Words a white rape word stops filtering, on top of SC_RAPE_RELATED (2026-12-12 test: spanking, sexual,
+        // cuddle and loving must not be filtered in a rape scene).
+        const SC_RAPE_UNFILTER = ['spanking', 'sexual', 'cuddle', 'loving'];
+
+        // The rape word just turned white: a red rape-related tag or SC_RAPE_UNFILTER word goes grey (no filter), so
+        // nothing red contradicts rape. Nothing turns red. An intent word that changed lets the Intent pick follow.
+        function scRapeWhiteEffects() {
+            const unfilter = t => {
+                const k = String(t).toLowerCase();
+                return SC_RAPE_RELATED.includes(k) || SC_RAPE_UNFILTER.includes(k);
+            };
+            const intentChanged = SC.suppress.some(t => unfilter(t) && SC_INTENT_WORDS.includes(String(t).toLowerCase()));
+            SC.suppress = SC.suppress.filter(t => !unfilter(t));
+            if (intentChanged) scIntentAfterWordClick(false);
         }
 
         // The necro word (AnimDB derives "necro" from necro_tags.json): white while anyone in the cast is dead (_dead), red
@@ -13575,6 +13595,7 @@
             } else {
                 SC.tags.push(tag);
                 SC.ddDismissed.delete(tag);
+                if (tag === 'rape') scRapeWhiteEffects();
             }
             // The sexual word sets the GenderPanel's orgasm words: white every name white, red every name red, grey all
             // grey. It replaces a clean's orgasm words, so a clean goes off.
@@ -14193,7 +14214,12 @@
             }
             if (String(rid).startsWith('a')) {
                 if (String(rid) !== 'a' + SC.animQueryId) return;
-                let anims = scFilterAnimsByHasDescription(payload._anims || []);
+                // Pinned rows (_also_registries the filter did not return, 2026-12-12): in-thread ones stay for the
+                // top (selected) section; they never count as matches (count, empty checks).
+                const all = scFilterAnimsByHasDescription(payload._anims || []);
+                const inThreadSet = new Set(SC.inThreadRegistries || []);
+                const pinned = all.filter(a => a._pinned && inThreadSet.has(a._registry));
+                let anims = all.filter(a => !a._pinned);
                 if (scDropDeviousTagIfEmpty(anims) || scDropFemdomIfEmpty(anims)) {
                     scRefreshAnims();
                     return;
@@ -14211,15 +14237,15 @@
                 }
                 SC.filterChain = [];
                 SC.relaxChain = [];
-                SC.lastAnims = anims;
-                SC.lastAnimRegistries = anims.map(a => a._registry).filter(Boolean);
+                SC.lastAnims = anims.concat(pinned);
+                SC.lastAnimRegistries = SC.lastAnims.map(a => a._registry).filter(Boolean);
                 const countEl = document.getElementById('sc-anim-count');
                 if (countEl) {
                     const cast = scCastGenderLabel();
                     countEl.textContent = `animations ${anims.length}/${payload._total_enabled || '?'}`
                         + (cast ? ` (${cast})` : '');
                 }
-                chainCacheRows(anims);
+                chainCacheRows(all);
                 // No opening seed (2026-11-14): the chain starts empty and Start stays greyed until a pick.
                 if (SC.mode !== 'active') {
                     scSyncPositionsToLastAnim();
@@ -15704,8 +15730,10 @@
         // animDbQueryResult 'f…': the animation filter tab's list.
         function deOnFilterAnimsResult(payload, rid) {
             if (rid !== 'f' + DE.filterQueryId) return;
+            // Pinned rows (the chain's entries the filter did not return) only feed the cache, so the selected list on
+            // top still renders them; the list below and the count hold filter matches only (2026-12-12).
             chainCacheRows(payload._anims || []);
-            const anims = scFilterAnimsByHasDescription(payload._anims || []);
+            const anims = scFilterAnimsByHasDescription((payload._anims || []).filter(a => !a._pinned));
             if (scDropDeviousTagIfEmpty(anims)) {
                 deRefreshFilterAnims();
                 return;

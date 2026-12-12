@@ -1517,9 +1517,13 @@ namespace PapyrusBindings_WebUI
                                 if (spec.has_description == 2 && any)
                                     continue;
                             }
-                            rows.push_back(AnimRowToJson(*row));
+                            // Pinned: a selected / in-thread row the filter did not return (the UI shows it only in
+                            // the selected list on top, never among the filter matches below).
+                            auto pinned = AnimRowToJson(*row);
+                            pinned["_pinned"] = true;
+                            rows.push_back(std::move(pinned));
                         } else if (spec.has_description == 0)
-                            rows.push_back(nlohmann::json{ { "_registry", reg } });
+                            rows.push_back(nlohmann::json{ { "_registry", reg }, { "_pinned", true } });
                         seen.insert(reg);
                     }
                 }

@@ -4,6 +4,15 @@ Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
 ## Unreleased
 
+### Fixes from the 2026-12-12 test (untested)
+- A scene could stop on the second-to-last stage after the orgasm instead of going to the last stage (you had to press Num 6). It now moves on to the last stage
+- After swapping two actors, the scene's description uses the new order right away
+- A solo scene now starts on **Arouse self** (it used to start Passive). Group scenes still start on **Arouse all**
+- Scene menu: turning **rape** on stops filtering out rape-related tags (aggressive, forced, ...) and **spanking**, **sexual**, **cuddle** and **loving**
+- Scenes whose stages follow enjoyment play each stage's animation through at least once before moving on, even when you press a lot. An orgasm still goes straight to the last stage
+- Picking another animation after an orgasm ("continue") no longer ends the new animation after 30 seconds
+- Scene menu / Description Editor: animations in your selected list stay at the top, but the list below only shows animations that match the filter
+
 ### Fixes from the 2026-12-07 test (untested)
 - NPCs can stop a scene again when told to (the Stop action was never offered). A victim alone in a scene, such as forced masturbation, can stop it. Turning **Allow NPCs to stop a scene** back on now needs a save and reload
 - An NPC who agrees to an instruction in dialogue ("focus on your pleasure", "stop") now changes what they do, and keeps doing it. A new instruction from whoever gave an order replaces that order
