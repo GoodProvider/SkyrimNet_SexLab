@@ -10,6 +10,23 @@ Adds SkyrimNet (LLM) support to SexLab Framework.
 - **Agents:** [AGENTS.md](AGENTS.md) · [llms.txt](llms.txt) · [release-guide.xml](release-guide.xml) · [documentation-guide.xml](documentation-guide.xml) (portable template for other repos)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md) · [CHANGELOG-player.md](CHANGELOG-player.md) · [CHANGELOG-developer.md](CHANGELOG-developer.md)
 
+
+## Required
+
+- [SexLab Framework](https://www.loverslab.com/files/category/228-sexlab-framework-se/) (vanilla or [P+](https://www.loverslab.com/files/file/25318-sexlab-p/) **2.17 or newer**; P+ Separate/enjoyment-wait scenes are capped so LLM scenes end). On an older P+ (2.15 and below), a message at load tells you to update. Scene holds (pause key, waiting for the orgasm dialogue), the last-stage list and the LLM-driven ending are then off, and SexLab ends scenes itself.
+- [Papyrus MessageBox](https://www.nexusmods.com/skyrimspecialedition/mods/83578)
+- [JContainers](https://www.nexusmods.com/skyrimspecialedition/mods/16495)
+- [SkyUI SE](https://www.nexusmods.com/skyrimspecialedition/mods/12604)
+- [UIExtensions](https://www.nexusmods.com/skyrimspecialedition/mods/17561)
+  - [UIExtensions_UITextEntryMenu_with_VR_support](https://github.com/mrowrpurr/UIExtensions_UITextEntryMenu_with_VR_support) (VR)
+- [Magelight UI 0.30.1+](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 
+- [Dragonborn voice over 2](https://www.nexusmods.com/skyrimspecialedition/mods/84329)
+- SkyrimNet 0.25+ (narration enabled); 1.1.1 or newer recommended. On 1.0.0 the scene context comes from a cached file seen from the player. LLM content ships only as plugin `goodprovider.sexlab` under `Data/SKSE/Plugins/SkyrimNet/external/` (since 0.36.0 the old `prompts/` and `config/actions/` copies are gone).
+- SkyrimNet_SexLab (this mod)
+- A **decisions** provider set up in SkyrimNet (for example Jev, `typesafe/jev-*` on OpenRouter), for the Multi-Orgasm Mini-game: it picks each NPC's strategy. Without one, NPCs keep the default strategies (Mini-game settings)
+- Animation utilities: [Pandora](https://www.nexusmods.com/skyrimspecialedition/mods/133232), [XPMSSE](https://www.nexusmods.com/skyrimspecialedition/mods/1988), [SL Animation Loader](https://www.loverslab.com/files/file/5328-sexlab-animation-loader-sse/), [Hug kill move fix for USSEP](https://www.nexusmods.com/skyrimspecialedition/mods/139572)
+- [Ace Animations](https://www.nexusmods.com/skyrimspecialedition/mods/81928) (cuddle/spooning)
+
 ## Quick start
 
 1. Install requirements ([docs/players/requirements.md](docs/players/requirements.md)). SkyrimNet with narration; 0.25+ uses plugin `goodprovider.sexlab`, older builds use the shipped `prompts/` + `config/actions/` copies.
