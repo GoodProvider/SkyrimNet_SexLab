@@ -279,7 +279,8 @@ Function VirginBlood_FomodApply()
 EndFunction
 
 ; FOMOD page "Multi-orgasm Mini Game" always installs fomod/minigame_page.txt, plus one marker per checked box:
-; minigame_sexlab.txt (Vanilla SexLab: sexlab.enjoyment.engine_disabled), minigame_multi.txt (Multi-orgasm mini-game:
+; minigame_sexlab.txt (Vanilla SexLab: sexlab.enjoyment.engine_disabled, and sexlab.hud.enjoyment / sexlab.hud.controls
+; the other way, so the scene HUD is off), minigame_multi.txt (Multi-orgasm mini-game:
 ; sexlab.enjoyment.mode), minigame_npc.txt (NPCs play mini-game: sexlab.npc_minigame.enabled).
 ; minigame_applied.txt keeps the last applied choice as "v2" + three 0/1 digits: vanilla, mini, npc (none yet: the
 ; dashboard defaults, vanilla 0 mini 1 npc 1). Older files: three digits multi/play/npc (mini = multi and play, vanilla
@@ -353,6 +354,17 @@ Function MiniGame_FomodApply()
             npcValue = "true"
         endif
         patch += "\"npc_minigame\": { \"enabled\": " + npcValue + " }"
+    endif
+    ; Vanilla SexLab turns the whole scene HUD off (bars and controls row); unchecking it turns both back on.
+    if vanillaNow != vanillaPrev
+        if patch != ""
+            patch += ", "
+        endif
+        String hudValue = "true"
+        if vanillaNow
+            hudValue = "false"
+        endif
+        patch += "\"hud\": { \"enjoyment\": " + hudValue + ", \"controls\": " + hudValue + " }"
     endif
     bool ok = SkyrimNetApi.PatchConfig(PLUGIN_CONFIG, "{ \"sexlab\": { " + patch + " } }")
     if ok

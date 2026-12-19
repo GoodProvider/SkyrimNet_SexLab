@@ -94,7 +94,7 @@
 				<group name="Multi-orgasm Mini Game" type="SelectAny">
 					<plugins order="Explicit">
 						<plugin name="Vanilla SexLab">
-							<description> Everything is run by SexLab (or SLSO): it owns enjoyment and decides orgasms, as without this mod; this mod only narrates them. Overrides the two boxes below: no Orgasm mode, mini-game, NPC strategies, orgasm gate or safety net, and the HUD drops the mini-game parts. Dashboard: Enjoyment > Disable OrgasmEngine, switch back to SexLab.</description>
+							<description> Everything is run by SexLab (or SLSO): it owns enjoyment and decides orgasms, as without this mod; this mod only narrates them. Overrides the two boxes below: no Orgasm mode, mini-game, NPC strategies, orgasm gate or safety net. The scene HUD is turned off too: no enjoyment bars and no scene controls row (or its hotkeys); SexLab's own keys still work. Dashboard: Enjoyment > Disable OrgasmEngine, switch back to SexLab; Scene HUD > Show enjoyment bars / Show scene controls to bring the HUD back.</description>
 							<image path="images\sexlab_logo.png" />
 							<files>
 								<folder source="option_minigame\sexlab\SKSE" destination="SKSE" alwaysInstall="false" installIfUsable="false" priority="0"/>

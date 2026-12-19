@@ -20,6 +20,7 @@
 
 ### Install
 - **FOMOD page Multi-orgasm Mini Game, three boxes (2026-12-18):** **Vanilla SexLab** (off by default, marker `fomod/minigame_sexlab.txt`, `option_minigame/sexlab/`): `sexlab.enjoyment.engine_disabled`, overrides the other two. **Multi-orgasm mini-game** (on, `minigame_multi.txt`): Orgasm mode, needs Vanilla SexLab unchecked. **NPCs play mini-game** (on, `minigame_npc.txt`): `sexlab.npc_minigame.enabled`, needs the mini-game. Allow mini-game (`option_minigame/play/`) is gone: it only ever mattered together with Allow multi-orgasm. `MCM.MiniGame_FomodApply` compares meanings, not digit strings: `fomod/minigame_applied.txt` is now `v2` + vanilla/mini/npc digits (none yet: `v2011`); older three- and four-digit files are read as before (mini = multi and play).
+  - Vanilla SexLab also turns the scene HUD off: the same `PatchConfig` sets `sexlab.hud.enjoyment` and `sexlab.hud.controls` to false (true again when the box is unchecked on a reinstall). The player can turn them back on under Scene HUD.
 
 ## [0.38.0](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.38.0) — since [0.37.11](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11)
 

@@ -27,6 +27,7 @@ Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 ### Install
 - The FOMOD's mini-game page now has three boxes: **Vanilla SexLab** (off), **Multi-orgasm mini-game** (on) and **NPCs play mini-game** (on)
 - Vanilla SexLab turns this mod's orgasm engine off, as in plain SexLab
+- Vanilla SexLab also turns the scene HUD off (enjoyment bars and scene controls). Turn them back on under Scene HUD in the dashboard
 
 ## 0.38.0
 

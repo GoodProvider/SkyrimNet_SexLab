@@ -21,6 +21,7 @@ Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
 ### Install
 - FOMOD mini-game page: three boxes **Vanilla SexLab** (`minigame_sexlab.txt` → `sexlab.enjoyment.engine_disabled`), **Multi-orgasm mini-game** (`minigame_multi.txt` → `mode`), **NPCs play mini-game** (`minigame_npc.txt` → `npc_minigame.enabled`); `option_minigame/play/` removed. `minigame_applied.txt` is `v2` + three digits; legacy three/four-digit files still parse.
+- A Vanilla SexLab change also patches `sexlab.hud.enjoyment` and `sexlab.hud.controls` (false when checked, true when unchecked) in the same `PatchConfig`.
 
 ## 0.38.0
 
