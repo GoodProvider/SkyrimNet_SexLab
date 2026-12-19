@@ -1,6 +1,53 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.38.0
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
+
+## 0.38.0
+
+### NPC strategy
+- New dashboard category **NPC minigame actions**: a master toggle plus one per NPC action
+- With NPC strategy picks off, every NPC plays Arouse all and the HUD shows no strategy
+- **Stuck stage punish** is now off by default
+- During a clean everyone is Passive; during a prepare the giver focuses on the receiver
+- In a cuddle every NPC switches to Non-sexual; requests and orders end
+- Strategy changes are narrated as one line for the whole cast, once things settle
+- Asked, ordered or punished NPCs switch strategy at once; a refusal switches them back
+- The keep-talking summary covers all your presses since the last one, in present tense
+
+### Options list
+- New setting **Options list wait (seconds)**, default 10 (was a fixed 3 s)
+- When the wait runs out, the last-stage list starts its highlighted line once nobody talks
+- Num \* starts the highlighted line at once
+- The list ignores Enter, Num 6 and Space for 3 s after it opens or moves
+- The final stage stays held while the list is up; the scene no longer ends under it
+
+### Punish and Aid
+- Punish hits: no upper limit (was 10), starts at 5
+- With Injury Engine, Aid's **Heal up to** opens on what the selected part needs
+- Body parts list the most recently damaged first, then healed ones, then head to toe
+
+### Narration
+- Num + / Num - is spoken: "Bob picks up the pace to forceful."
+- Victim scenes say who does what: "Bob and Mary rape DoDo.", "Bob forces Mary to cuddle."
+- The victim start no longer repeats "Bob is sexually assaulting DoDo."
+- An orgasm that ends the play is narrated right after the last stage, not up to 30 s later
+- "Bob is orgasming. again." now reads "Bob is orgasming again."
+- First times and intersex lines are part of the start narration again
+
+### Animation Selection and Description Editor
+- The mod picks described animations first when it picks on its own
+- Animation Selection opens on "described" (falls back to any when nothing is described)
+- An empty list offers a **remove** button for the filters that emptied it
+- Picking cuddle turns gender matching off
+- After a prepare, the Intent pulldown moves on to vaginal or anal
+- New **−** button removes an actor from the Scene Creator or a running scene
+- Moving an actor in the Description Editor moves their victim mark too
+
+### Handler_UDNG crash bug
+- Fixed: Handler_UDNG.esp could crash the game while loading a save (0.37.10 and 0.37.11)
+
+### Install
+- New FOMOD page **Multi-orgasm Mini Game**; unchecked boxes apply on the first game load
 
 ## 0.37.11
 
