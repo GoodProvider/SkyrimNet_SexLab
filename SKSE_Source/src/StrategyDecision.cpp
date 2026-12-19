@@ -72,6 +72,9 @@ namespace StrategyDecision
         std::atomic<bool> g_installed{ false };
         bool g_noRouteWarned = false;  // game thread
         bool g_noRoute = false;        // no decisions provider: stop asking until the next load
+        // Game thread. The last decision failed with ai_disabled (SkyrimNet Global AI off) and none succeeded since:
+        // asked / ordered / punished requests answer at once (2026-12-13: an ask waited 440 s for a reply).
+        bool g_aiOff = false;
 
         // Called once with the outcome of an asked / ordered / punished request (RequestAnswer).
         using Done = std::function<void(OrgasmEngine::DecisionResult)>;
@@ -442,6 +445,12 @@ namespace StrategyDecision
                 code = nlohmann::json::parse(json).value("error", std::string{});
             } catch (...) {
             }
+            if (code == "ai_disabled") {
+                if (!g_aiOff) {
+                    webui_log::info("StrategyDecision: SkyrimNet Global AI off: requests answer at once until a decision succeeds");
+                }
+                g_aiOff = true;
+            }
             if (code == "no_decisions_route") {
                 g_noRoute = true;
                 if (!g_noRouteWarned) {
@@ -462,6 +471,9 @@ namespace StrategyDecision
             Pending& p = g_pending[id];
             p.inFlight = false;
             Done done = std::exchange(p.active, nullptr);
+            if (success) {
+                g_aiOff = false;
+            }
             if (!success) {
                 NoteFailure(id, json);
                 Done queued = std::exchange(p.done, nullptr);
@@ -594,6 +606,9 @@ namespace StrategyDecision
             R result = R::kDropped;
             std::string key = answer;
             double confidence = -1.0;
+            if (success) {
+                g_aiOff = false;
+            }
             if (!success) {
                 NoteFailure(id, json);
             } else {
@@ -611,7 +626,11 @@ namespace StrategyDecision
                     RE::Actor* actor = RE::TESForm::LookupByID<RE::Actor>(id);
                     OrgasmEngine::DecisionInput in;
                     if (actor && OrgasmEngine::GetStrategyDecisionInput(actor, in)) {
-                        result = ApplyStrategyAnswer(id, in, w.requestKey, -1.0, true);  // complying: no gate
+                        // Requests switch at once (2026-12-13), so complying usually finds the key in place: that is
+                        // an agreement (kChanged), not kKept (which the caller reads as a refusal and reverts).
+                        result = in.currentOption == w.requestKey
+                                     ? R::kChanged
+                                     : ApplyStrategyAnswer(id, in, w.requestKey, -1.0, true);  // complying: no gate
                     }
                     if (result == R::kChanged) {
                         g_holdUntil[id] = Seconds() + kHoldSeconds;
@@ -965,6 +984,9 @@ namespace StrategyDecision
             std::int32_t sid = 0;
             const bool current = OrgasmEngine::IsAutoPlay() && OrgasmEngine::SceneIdOf(player, sid) &&
                                  sid == t->strategy.sid;
+            if (success) {
+                g_aiOff = false;
+            }
             if (!success) {
                 if (player)
                     NoteFailure(player->GetFormID(), json);
@@ -1210,6 +1232,17 @@ namespace StrategyDecision
         g_turn = PlayerTurn{};
         g_noRoute = false;
         g_noRouteWarned = false;
+        g_aiOff = false;
+    }
+
+    void ClearHold(RE::FormID id)
+    {
+        g_holdUntil.erase(id);
+    }
+
+    bool AiOff()
+    {
+        return g_aiOff;
     }
 
     void OnSceneReady(std::int32_t sid)
@@ -1233,7 +1266,14 @@ namespace StrategyDecision
         std::function<void(OrgasmEngine::DecisionResult)> done, const std::string& orderKey, bool aboutStrategy)
     {
         // Nothing would be sent: answer now (Request calls done with kDropped).
-        if (g_noRoute || !g_installed || !OrgasmEngine::IsStrategyDecisionEnabled()) {
+        if (g_noRoute || g_aiOff || !g_installed || !OrgasmEngine::IsStrategyDecisionEnabled()) {
+            if (g_aiOff) {
+                webui_log::info("StrategyDecision: {:#x} trigger={} answered at once (Global AI off)", target, trigger);
+                if (done) {
+                    done(OrgasmEngine::DecisionResult::kDropped);
+                }
+                return;
+            }
             Request(target, trigger, line, std::move(done), orderKey, aboutStrategy);
             return;
         }
@@ -1250,7 +1290,11 @@ namespace StrategyDecision
         const std::string& requestKey, const std::string& requestText,
         std::function<void(OrgasmEngine::DecisionResult)> done)
     {
-        if (g_noRoute || !g_installed || !OrgasmEngine::IsStrategyDecisionEnabled()) {
+        if (g_noRoute || g_aiOff || !g_installed || !OrgasmEngine::IsStrategyDecisionEnabled()) {
+            if (g_aiOff) {
+                webui_log::info("StrategyDecision: comply {:#x} trigger={} answered at once (Global AI off)", target,
+                    trigger);
+            }
             if (done) {
                 done(OrgasmEngine::DecisionResult::kDropped);
             }
@@ -1354,6 +1398,9 @@ namespace StrategyDecision
                 std::string a = answer ? answer : "";
                 std::string j = resultJson ? resultJson : "";
                 SKSE::GetTaskInterface()->AddTask([receiver, shared, success, a = std::move(a), j = std::move(j)]() {
+                    if (success) {
+                        g_aiOff = false;
+                    }
                     if (!success) {
                         NoteFailure(receiver, j);
                         (*shared)(true);
@@ -1458,6 +1505,9 @@ namespace StrategyDecision
                 std::string j = resultJson ? resultJson : "";
                 SKSE::GetTaskInterface()->AddTask([sid, caller, shared, options, success, a = std::move(a),
                                                       j = std::move(j)]() {
+                    if (success) {
+                        g_aiOff = false;
+                    }
                     if (!success) {
                         NoteFailure(caller, j);
                         webui_log::info("StrategyDecision: last stage sid {} failed: fallback", sid);

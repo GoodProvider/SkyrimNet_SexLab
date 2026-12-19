@@ -104,6 +104,25 @@ namespace Hud
         std::uint32_t g_listAdvance = 0;        // SexLab's Advance key, from Papyrus
         bool g_listMid = false;          // the list is the mid-scene options list (Scene.Options_Request)
         bool g_optionsPending = false;   // options pressed, the NPC is deciding (cleared when a list shows or hides)
+        // Key guard (2026-12-13): Enter, next and SexLab's Advance key do nothing before this Now() value, set
+        // kListReadSecs after the last-stage list appears and after each up / down move: a habitual press must not pick
+        // a line nobody read. The start key is never held.
+        double g_listSelectAfter = 0.0;
+        constexpr double kListReadSecs = 3.0;
+        // Idle wait (2026-12-16, sexlab.hud.list_wait_seconds): the time to think after the list opens and after each
+        // up / down move. When it runs out (Tick), moved or not: the mid-scene options list (g_listMid) hides
+        // (Scene.Options_Close), the last-stage list starts its highlighted line once no dialogue is waiting
+        // (Scene.LastStage_OnIdle, asked again every kListIdleRetrySecs). It starts over when the game unpauses or
+        // the WebUI closes.
+        double g_listWaitSecs = 10.0;
+        double g_listIdleAt = 0.0;
+        bool g_listIdleLogged = false;
+        double g_listTickAt = 0.0;  // the last Tick: a gap means the game was paused
+        constexpr double kListIdleRetrySecs = 1.0;
+        constexpr double kListTickGapSecs = 2.0;
+
+        // Caller holds g_lock: the idle wait starts over.
+        void RestartListIdle();
 
         // Aid cell: whether the player has an affordable healing / stamina spell or a potion (inventory scan,
         // refreshed at most every kAidCheckInterval seconds).
@@ -121,6 +140,12 @@ namespace Hud
             using namespace std::chrono;
             static const auto start = steady_clock::now();
             return duration<double>(steady_clock::now() - start).count();
+        }
+
+        void RestartListIdle()
+        {
+            g_listIdleAt = Now() + g_listWaitSecs;
+            g_listIdleLogged = false;
         }
 
         RE::Actor* ActorFor(RE::FormID id)
@@ -318,9 +343,10 @@ namespace Hud
             WebUI_Visibility_Show(false);
         }
 
-        // Injury Engine's External_PartPoints JSON -> the panel's actor "injury": {total, max, parts: {<term>: {points, max}}}.
+        // Injury Engine's External_PartPoints JSON -> the panel's actor "injury": {total, max, parts: {<term>: {points, max,
+        // hitAgo, healAgo}}} (InjuryEngine::PartAgo: seconds since the last hit / the last heal this scene, -1 none).
         // null when empty or unreadable.
-        nlohmann::json InjuryOf(const std::string& text)
+        nlohmann::json InjuryOf(RE::FormID id, const std::string& text)
         {
             const auto j = nlohmann::json::parse(text, nullptr, false);
             if (j.is_discarded() || !j.is_object() || !j.contains("parts")) {
@@ -328,13 +354,16 @@ namespace Hud
             }
             nlohmann::json parts = nlohmann::json::object();
             for (const auto& p : j["parts"]) {
-                parts[InjuryEngine::PartTerm(p.value("name", ""))] = { { "points", p.value("points", 0) },
-                    { "max", p.value("max", 0) } };
+                const std::string term = InjuryEngine::PartTerm(p.value("name", ""));
+                const int points = p.value("points", 0);
+                const auto [hitAgo, healAgo] = InjuryEngine::PartAgo(id, term, points);
+                parts[term] = { { "points", points }, { "max", p.value("max", 0) }, { "hitAgo", hitAgo },
+                    { "healAgo", healAgo } };
             }
             return { { "total", j.value("total", 0) }, { "max", j.value("max", 0) }, { "parts", std::move(parts) } };
         }
 
-        // Opens a panel on the game thread with Injury Engine's state added (installed / sexual parts on / max strikes)
+        // Opens a panel on the game thread with Injury Engine's state added (installed / sexual parts on)
         // and, when Injury Engine has External_PartPoints, each actor's torture points per part ("injury"): the panel
         // opens once every actor's points are in (or straight away when none could be asked for).
         void OpenPanel(const char* fn, nlohmann::json cfg)
@@ -342,7 +371,6 @@ namespace Hud
             SKSE::GetTaskInterface()->AddTask([fn, cfg = std::move(cfg)]() mutable {
                 cfg["injuryengine"] = InjuryEngine::Installed();
                 cfg["injuryengineSexual"] = cfg["injuryengine"].get<bool>() && InjuryEngine::SexualParts();
-                cfg["injuryengineMaxStrikes"] = cfg["injuryengine"].get<bool>() ? InjuryEngine::MaxStrikes() : 1;
                 struct Pending
                 {
                     std::mutex lock;
@@ -362,8 +390,9 @@ namespace Hud
                 std::size_t asked = 0;
                 if (pending->cfg["injuryengine"].get<bool>()) {
                     for (std::size_t i = 0; i < ids.size(); ++i) {
-                        const bool ok = InjuryEngine::PartPoints(ActorFor(ids[i]), [pending, fn, i](std::string text) {
-                            auto injury = InjuryOf(text);
+                        const RE::FormID id = ids[i];
+                        const bool ok = InjuryEngine::PartPoints(ActorFor(id), [pending, fn, i, id](std::string text) {
+                            auto injury = InjuryOf(id, text);
                             std::lock_guard lock(pending->lock);
                             if (!injury.is_null()) {
                                 pending->cfg["actors"][i]["injury"] = std::move(injury);
@@ -429,6 +458,13 @@ namespace Hud
             nlohmann::json cfg;
             cfg["actors"] = std::move(list);
             cfg["defaultPunisher"] = acting->GetFormID();
+            // New scene / cast: the panel drops its remembered part and opens on the list's first entry.
+            std::uint64_t generation = 0;
+            // While controlling an NPC the player is not in the scene: read it from the first other actor.
+            if (!OrgasmEngine::SceneGenerationOf(acting, generation)) {
+                OrgasmEngine::SceneGenerationOf(ActorFor(others.front().id), generation);
+            }
+            cfg["sceneGeneration"] = generation;
             OpenPanel("openPunishPanel", std::move(cfg));
         }
 
@@ -732,6 +768,8 @@ namespace Hud
                 g_listIndex = std::clamp(g_listIndex + delta, 0, ListRowCount() - 1);
                 row = g_listIndex;
                 index = ChoiceOfRow(row);
+                g_listSelectAfter = Now() + kListReadSecs;
+                RestartListIdle();
                 g_lastPush.clear();
             }
             UiEngine::HudInvokeJS(("lastStageSelect(" + std::to_string(row) + ");").c_str());
@@ -762,16 +800,26 @@ namespace Hud
                 mid = g_listMid;
             }
             constexpr std::uint32_t kEnter = 0x1C;  // main Enter, not the numpad Enter the Aid cell uses
-            const KeyCallback select = []() {
+            const auto selectRow = [](bool guarded) {
                 int index = 0;
+                double wait = 0.0;
                 {
                     std::lock_guard lock(g_lock);
                     if (!g_listOpen)
                         return;
+                    wait = guarded ? g_listSelectAfter - Now() : 0.0;
                     index = ChoiceOfRow(g_listIndex);
+                    if (wait <= 0.0)
+                        RestartListIdle();
+                }
+                if (wait > 0.0) {
+                    webui_log::info("Hud: list select held ({:.1f}s left)", wait);
+                    return;
                 }
                 NotifyList(index, true);
             };
+            const KeyCallback select = [selectRow]() { selectRow(true); };
+            const KeyCallback startSelect = [selectRow]() { selectRow(false); };
             std::map<std::uint32_t, KeyCallback> keys;
             // HUD next and SexLab's Advance select too: on the final stage next does nothing and Advance ends the
             // scene. Stripped with the other list keys, so SexLab does not see them. Up / down win a clash. They are
@@ -786,7 +834,7 @@ namespace Hud
                     keys[advance] = select;
             }
             if (start != 0)
-                keys[start] = select;
+                keys[start] = startSelect;
             keys[up] = []() { MoveList(-1); };
             if (down != up)
                 keys[down] = []() { MoveList(1); };
@@ -985,6 +1033,7 @@ namespace Hud
             g_showDomEnjoyment = SexLabNet::GetConfigBool("sexlab.hud.dom_enjoyment", false);
             g_miniGame = SexLabNet::IsMiniGameMode() && !SexLabNet::IsOrgasmEngineDisabled();
             g_miniGameMouse = SexLabNet::GetConfigBool("sexlab.minigame.mouse", true);
+            g_listWaitSecs = std::clamp(SexLabNet::GetConfigFloat("sexlab.hud.list_wait_seconds", 10.0f), 3.0f, 60.0f);
             g_keyVk.clear();
             g_keyDx.clear();
             g_keyLabel.clear();
@@ -999,8 +1048,8 @@ namespace Hud
                 g_keyLabel[b.control] = dx ? DxLabel(dx) : "";
             }
             g_lastPush.clear();
-            webui_log::info("Hud: config enjoyment={} controls={} minigame={} mouse={}", g_showEnjoyment,
-                g_showControls, g_miniGame, g_miniGameMouse);
+            webui_log::info("Hud: config enjoyment={} controls={} minigame={} mouse={} list_wait={:.0f}s",
+                g_showEnjoyment, g_showControls, g_miniGame, g_miniGameMouse, g_listWaitSecs);
         }
         RebindKeys();
     }
@@ -1097,6 +1146,46 @@ namespace Hud
 
     void Tick()
     {
+        // The choice list's idle wait (g_listIdleAt).
+        {
+            int idleChoice = 0;
+            bool idle = false;
+            bool mid = false;
+            bool first = false;
+            double waited = 0.0;
+            auto* ui = RE::UI::GetSingleton();
+            const bool frozen = !WebUI_IsHidden() || (ui && ui->GameIsPaused());
+            {
+                std::lock_guard lock(g_lock);
+                const double now = Now();
+                const bool gap = now - g_listTickAt > kListTickGapSecs;
+                g_listTickAt = now;
+                if (g_listOpen && (frozen || gap)) {
+                    RestartListIdle();
+                } else if (g_listOpen && now >= g_listIdleAt) {
+                    idle = true;
+                    mid = g_listMid;
+                    first = !g_listIdleLogged;
+                    g_listIdleLogged = true;
+                    waited = g_listWaitSecs;
+                    idleChoice = ChoiceOfRow(g_listIndex);
+                    g_listIdleAt = now + kListIdleRetrySecs;
+                }
+            }
+            if (idle) {
+                RE::Actor* acting = Acting();
+                std::int32_t sid = 0;
+                if (acting && OrgasmEngine::SceneIdOf(acting, sid)) {
+                    if (first) {
+                        webui_log::info("Hud: {} after {:.0f}s idle (scene {}, choice {})",
+                            mid ? "mid-scene list hidden" : "last-stage list asks to start its line", waited, sid,
+                            idleChoice);
+                    }
+                    PapyrusBindings_WebUI::DispatchManagerMethodIntInt(mid ? "Options_Close" : "LastStage_OnIdle", sid,
+                        mid ? 0 : idleChoice);
+                }
+            }
+        }
         auto* player = RE::PlayerCharacter::GetSingleton();
         std::vector<OrgasmEngine::ActorView> actors;
         RE::FormID anchorId = 0;
@@ -1234,6 +1323,29 @@ namespace Hud
                     { "stamina", static_cast<int>(a.stamina + 0.5f) } });
             }
             j["focus"] = focusPos;
+            // Diagnostic (2026-12-13: Thorald's bar stayed empty while the engine had him at 0 -> 98 after the player
+            // joined the NPC scene): the pushed rows, at most every 2 s, when a bar moved 5+ or the cast changed.
+            {
+                static double s_rowsLogAt = 0.0;
+                static std::vector<std::pair<RE::FormID, float>> s_rowsLogged;
+                bool changed = s_rowsLogged.size() != actors.size();
+                for (std::size_t i = 0; !changed && i < actors.size(); ++i) {
+                    changed = s_rowsLogged[i].first != actors[i].id ||
+                              std::fabs(s_rowsLogged[i].second - actors[i].enjoyment) >= 5.0f;
+                }
+                if (changed && Now() - s_rowsLogAt >= 2.0) {
+                    s_rowsLogAt = Now();
+                    s_rowsLogged.clear();
+                    std::string text;
+                    for (const auto& a : actors) {
+                        s_rowsLogged.emplace_back(a.id, a.enjoyment);
+                        text += std::format(" {}={:.1f}{}", a.name, a.dom ? std::fmod(a.domArousal, 100.0f) : a.enjoyment,
+                            a.dom ? "(dom)" : "");
+                    }
+                    webui_log::info("Hud: rows{} | controlling={} anchor={:#x} focus={} hud={} list={}", text,
+                        controlling, anchorId, focusPos, hudVisible, listVisible);
+                }
+            }
             // Shift held (mini-game): the row arouse / calm presses go to instead of the focus.
             int shiftPos = -1;
             if (g_miniGame && ShiftHeld()) {
@@ -1382,6 +1494,11 @@ namespace Hud
         int row = 0;
         {
             std::lock_guard lock(g_lock);
+            // Only a list that was not up starts the waits: a re-show (poll, load) keeps the running ones.
+            if (!g_listOpen) {
+                g_listSelectAfter = Now() + kListReadSecs;
+                RestartListIdle();
+            }
             g_listOpen = true;
             g_listNextName = nextName;
             g_listLines = lines;
@@ -1425,6 +1542,12 @@ namespace Hud
                 return;
             g_listMid = mid;
             open = g_listOpen;
+            // The mid list became the last-stage list: both waits start over, so a hide about to run out does not
+            // start a line at once.
+            if (!mid && open) {
+                g_listSelectAfter = Now() + kListReadSecs;
+                RestartListIdle();
+            }
         }
         if (open)
             BindListKeys();

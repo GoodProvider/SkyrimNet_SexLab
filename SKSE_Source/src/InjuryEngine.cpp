@@ -5,8 +5,11 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <functional>
+#include <mutex>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 
 namespace InjuryEngine
@@ -15,6 +18,9 @@ namespace InjuryEngine
     {
         constexpr const char* kPlugin = "Injury_Engine.esp";
         constexpr const char* kScript = "Injury_Engine_Main";
+        // Injury Engine's script loops once per hit. Punish has no upper limit; hits past this are narrated only (the
+        // whole body holds about 150 points, so they could not land).
+        constexpr std::int32_t kMaxSentHits = 1000;
 
         bool HasGlobal(const char* script, std::string_view fn)
         {
@@ -70,11 +76,6 @@ namespace InjuryEngine
     bool SexualParts()
     {
         return SexLabNet::GetForeignConfigBool("Injury_Engine", "injury_engine.body.include_sexual_parts", false);
-    }
-
-    int MaxStrikes()
-    {
-        return std::clamp(SexLabNet::GetForeignConfigInt("Injury_Engine", "injury_engine.action.max_strikes", 10), 1, 20);
     }
 
     bool RequireWhip()
@@ -163,10 +164,11 @@ namespace InjuryEngine
         }
         webui_log::info("InjuryEngine: strike {:#x} x{} part '{}' -> '{}'", victim->GetFormID(), count, part,
             PartName(part));
+        NoteHit(victim->GetFormID(), part);
         // External_Damage(attacker, victim, cause, body_part, damage_type, damage_amount, narrate)
         Call("External_Damage", std::move(attacker), std::move(victim), RE::BSFixedString(line.c_str()),
             RE::BSFixedString(PartName(part).c_str()), RE::BSFixedString("whipping"),
-            static_cast<std::int32_t>(std::max(count, 1)), narrate);
+            static_cast<std::int32_t>(std::clamp(count, 1, kMaxSentHits)), narrate);
         return true;
     }
 
@@ -178,9 +180,10 @@ namespace InjuryEngine
         }
         webui_log::info("InjuryEngine: torture {} {:#x} x{} part '{}' -> '{}'", type, victim->GetFormID(), count, part,
             PartName(part));
+        NoteHit(victim->GetFormID(), part);
         Call("External_Damage", std::move(attacker), std::move(victim), RE::BSFixedString(line.c_str()),
             RE::BSFixedString(PartName(part).c_str()), RE::BSFixedString(type),
-            static_cast<std::int32_t>(std::max(count, 1)), narrate);
+            static_cast<std::int32_t>(std::clamp(count, 1, kMaxSentHits)), narrate);
         return true;
     }
 
@@ -264,11 +267,12 @@ namespace InjuryEngine
         }
         webui_log::info("InjuryEngine: torture text {} {:#x} x{} part '{}' -> '{}'", type, victim->GetFormID(), count,
             part, PartName(part));
+        NoteHit(victim->GetFormID(), part);
         RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback{ new TextCallback(std::move(done)) };
         // External_TortureText(attacker, victim, damage_type, body_part, damage_amount)
         auto* args = RE::MakeFunctionArguments(std::move(attacker), std::move(victim),
             RE::BSFixedString(type.c_str()), RE::BSFixedString(PartName(part).c_str()),
-            static_cast<std::int32_t>(std::max(count, 1)));
+            static_cast<std::int32_t>(std::clamp(count, 1, kMaxSentHits)));
         if (!vm->DispatchStaticCall(kScript, "External_TortureText", args, callback)) {
             webui_log::warn("InjuryEngine: {}.External_TortureText dispatch failed", kScript);
             return false;
@@ -283,9 +287,70 @@ namespace InjuryEngine
             return false;
         }
         webui_log::info("InjuryEngine: heal {:#x} {:.0f} part '{}' -> '{}'", target->GetFormID(), health, part, PartName(part));
+        NoteHeal(target->GetFormID(), part);
         Call("External_Heal", std::move(caster), std::move(target), RE::BSFixedString(line.c_str()), health,
             RE::BSFixedString(PartName(part).c_str()), narrate);
         return true;
+    }
+
+    namespace
+    {
+        struct PartHist
+        {
+            int points = 0;
+            double seenAt = -1.0;  // the last PartAgo snapshot
+            double hitAt = -1.0;
+            double healAt = -1.0;
+        };
+        std::mutex g_histLock;
+        std::unordered_map<RE::FormID, std::unordered_map<std::string, PartHist>> g_hist;
+
+        double HistNow()
+        {
+            return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        }
+    }
+
+    void NoteHit(RE::FormID id, const std::string& term)
+    {
+        if (!id || term.empty() || PartName(term).empty()) {
+            return;
+        }
+        std::lock_guard lock(g_histLock);
+        g_hist[id][term].hitAt = HistNow();
+    }
+
+    void NoteHeal(RE::FormID id, const std::string& term)
+    {
+        if (!id || term.empty() || PartName(term).empty()) {
+            return;
+        }
+        std::lock_guard lock(g_histLock);
+        g_hist[id][term].healAt = HistNow();
+    }
+
+    void ForgetHeals(RE::FormID id)
+    {
+        std::lock_guard lock(g_histLock);
+        if (const auto it = g_hist.find(id); it != g_hist.end()) {
+            for (auto& [term, h] : it->second) {
+                h.healAt = -1.0;
+            }
+        }
+    }
+
+    std::pair<double, double> PartAgo(RE::FormID id, const std::string& term, int points)
+    {
+        std::lock_guard lock(g_histLock);
+        PartHist& h = g_hist[id][term];
+        const double now = HistNow();
+        // Damaged since the last open: our own stamp (NoteHit since then) is the better time, else now.
+        if (points > h.points && h.hitAt <= h.seenAt) {
+            h.hitAt = now;
+        }
+        h.points = points;
+        h.seenAt = now;
+        return { h.hitAt < 0.0 ? -1.0 : now - h.hitAt, h.healAt < 0.0 ? -1.0 : now - h.healAt };
     }
 
     std::string PartTerm(const std::string& name)

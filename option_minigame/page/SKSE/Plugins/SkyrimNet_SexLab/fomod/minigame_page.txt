@@ -1,0 +1,1 @@
+FOMOD page Multi-orgasm Mini Game was shown. SkyrimNet_SexLab compares the minigame_*.txt markers next to this file with minigame_applied.txt and changes only the dashboard settings whose box changed.

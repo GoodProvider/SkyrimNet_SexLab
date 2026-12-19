@@ -122,6 +122,8 @@ namespace OrgasmEngine
             Strategy defaultAggressor = Strategy::kSelfish;
             Strategy defaultVictim = Strategy::kPassive;
             bool decisionStrategy = true;  // the decision model picks NPC strategies (StrategyDecision)
+            bool npcMiniGame = true;       // NPC minigame actions master (sexlab.npc_minigame.enabled); off: Arouse all
+            bool stagePunish = false;      // stuck-stage punish (sexlab.npc_minigame.stage_punish)
             float decisionMinConfidence = 0.6f;  // a strategy change needs at least this answer confidence
             float orderBreakConfidence = 0.9f;   // leaving a standing order needs at least this (0 = no standing orders)
             std::int32_t maxSerialPunishRejects = 3;  // after N-1 refused punishments, the Nth forces a switch (0 = never)
@@ -323,6 +325,8 @@ namespace OrgasmEngine
             bool decisionsStarted = false;
             bool anyExpected = true;     // last tick: some actor expects orgasm (else Non-sexual defaults)
             RE::FormID soleExpected = 0; // last tick: SoleExpected (one-orgasm defaults)
+            bool lastCleaning = false;   // last tick: cleaning (Passive defaults)
+            bool lastPreparing = false;  // last tick: preparing (receiver Arouse self, giver Focused on them)
             // Mini-game rates (CalibrateMiniGame), per actor per second. Set once from the first main
             // animation's timers and never changed; a LeadIn sets them provisionally (calibrated false).
             bool ratesKnown = false;  // SetStageTimers seen (timed or not): NPC steps may start
@@ -348,12 +352,12 @@ namespace OrgasmEngine
             bool inLastStage = false;
             double lastStageElapsed = 0.0;
             double lastSummaryAt = -1.0;       // GetMiniGameSummary: plays after this go in the next summary
-            // The player's latest arouse / calm press on this scene while joined to it (Num 0 at an NPC scene: the
-            // player is not an actor here, pays with their own stamina / magicka). Not saved.
-            double playerArouseAt = -1.0;
-            RE::FormID playerArouseOther = 0;
-            double playerCalmAt = -1.0;
-            RE::FormID playerCalmOther = 0;
+            // The player's arouse / calm presses on this scene since the last GetMiniGameSummary, as an actor in it or
+            // joined to it (Num 0 at an NPC scene). Cleared by each summary. Not saved.
+            int playerArouseSelf = 0;
+            int playerCalmSelf = 0;
+            std::map<RE::FormID, int> playerArouseOthers;
+            std::map<RE::FormID, int> playerCalmOthers;
             RE::FormID stagePrimaryLast = 0;   // for the log
             std::int32_t stageFloor = 0;       // stage's own timer moved past the primary's band: no move back below it
             bool stageSnap = false;            // Num 5 back to enjoyment: go to the primary's band with no back wait
@@ -1503,13 +1507,47 @@ namespace OrgasmEngine
             return sole;
         }
 
+        // Caller holds g_lock. AI-driven actors may pick strategies (decision model, orders, asks, punishments):
+        // NPC minigame actions master and its strategy toggle both on. Off: they play Arouse all (DefaultStrategy),
+        // the HUD shows no strategy and nothing moves them off it.
+        bool NpcPicks()
+        {
+            return g_settings.miniGame && g_settings.npcMiniGame && g_settings.decisionStrategy;
+        }
+
         // Non-sexual when no actor expects orgasm. When only one actor expects it, that actor arouses self and
         // every other non-victim arouses them. Else the role default. target: the strategy's target (0 if none).
+        // !NpcPicks(): Arouse all (solo: Arouse self, else Passive) instead of the sole-expected and role defaults.
+        // A clean is Passive for everyone (2026-12-13). A prepare (NpcPicks): the receiver (the one expected) arouses
+        // self, the preparer focuses on the receiver; that is the sole-expected rule, checked before Non-sexual.
         Strategy DefaultStrategy(const SceneState& sc, const ActorState& st, RE::FormID& target)
         {
             target = 0;
+            if (sc.cleaning && !sc.preparing && StrategyAllowed(sc, st, Strategy::kPassive)) {
+                return Strategy::kPassive;
+            }
+            if (sc.preparing && NpcPicks()) {
+                if (const RE::FormID sole = SoleExpected(sc); sole && st.role != Role::kVictim) {
+                    if (sole == st.id) {
+                        if (StrategyAllowed(sc, st, Strategy::kSelfish)) {
+                            return Strategy::kSelfish;
+                        }
+                    } else if (StrategyAllowed(sc, st, Strategy::kFocused)) {
+                        target = sole;
+                        return Strategy::kFocused;
+                    }
+                }
+            }
             if (StrategyAllowed(sc, st, Strategy::kNonSexual)) {
                 return Strategy::kNonSexual;
+            }
+            if (!NpcPicks()) {
+                for (const Strategy s : { Strategy::kMutual, Strategy::kSelfish }) {
+                    if (StrategyAllowed(sc, st, s)) {
+                        return s;
+                    }
+                }
+                return Strategy::kPassive;
             }
             if (const RE::FormID sole = SoleExpected(sc); sole && st.role != Role::kVictim) {
                 if (sole == st.id) {
@@ -1578,18 +1616,112 @@ namespace OrgasmEngine
             return text;
         }
 
-        // Strategy change: narration (narrate) or, for a decision-made change, a short-term
-        // event with observed (empty: the phrase itself).
-        void Announce(const SceneState& sc, const ActorState& st, const std::string& phrase, Effects& fx,
-            bool narrate = true, const std::string& observed = "")
+        // Strategy announcements wait kAnnounceSettle after their scene's last change, then go out as one line
+        // per kind (FlushAnnounces). 2026-12-13: a clean start moved both actors arouse -> non-sexual -> passive
+        // within 0.5 s, one event per actor each time. Under g_lock; Now() clock (stops while paused).
+        constexpr double kAnnounceSettle = 0.75;
+        struct PendingAnnounce
         {
-            const std::string name = NameOf(ActorFor(st.id));
-            if (name.empty() || phrase.empty()) {
+            Strategy from = Strategy::kPassive;  // the strategy before the first change of this window
+            RE::FormID fromTarget = 0;
+            bool narrate = true;  // the latest change's kind (false: decision-made, the observed phrase)
+        };
+        struct AnnounceBuf
+        {
+            double dueAt = 0.0;
+            std::map<RE::FormID, PendingAnnounce> actors;
+        };
+        std::unordered_map<std::int32_t, AnnounceBuf> g_announce;
+
+        // Strategy change (st already holds the new one; prev / prevTarget the old): queued for FlushAnnounces.
+        // narrate: optional narration; false (decision-made): a short-term event with the observed phrase.
+        void Announce(const SceneState& sc, const ActorState& st, Strategy prev, RE::FormID prevTarget,
+            bool narrate = true)
+        {
+            AnnounceBuf& buf = g_announce[sc.sid];
+            buf.dueAt = Now() + kAnnounceSettle;
+            const auto [it, added] = buf.actors.try_emplace(st.id);
+            if (added) {
+                it->second.from = prev;
+                it->second.fromTarget = prevTarget;
+            }
+            it->second.narrate = narrate;
+        }
+
+        // Per scene: each announced actor's strategy / target as the last strategy line said it (FlushAnnounces).
+        std::unordered_map<std::int32_t, std::map<RE::FormID, std::pair<Strategy, RE::FormID>>> g_announceSent;
+
+        // Caller holds g_lock. Due (or force): one line for the whole cast in cast order ("DoDo keeps things
+        // non-sexual. Thorald keeps things non-sexual."), sent only when at least one strategy differs from the last
+        // line (2026-12-13: one combined line in every scene). An actor back on what the last line said (or, never
+        // announced, on what it had before the window) counts as unchanged. Decision-made changes read as observed
+        // ("appears to …"); the line narrates when any change was narrated, else it is the short-term event.
+        void FlushAnnounces(const SceneState& sc, double now, Effects& fx, bool force = false)
+        {
+            const auto it = g_announce.find(sc.sid);
+            if (it == g_announce.end() || (!force && now < it->second.dueAt)) {
                 return;
             }
-            (void)sc;
-            fx.strategies.push_back({ st.id, st.strategyTarget, name + " " + phrase + ".",
-                name + " " + (observed.empty() ? phrase : observed) + ".", narrate });
+            const AnnounceBuf buf = std::move(it->second);
+            g_announce.erase(it);
+            auto& sent = g_announceSent[sc.sid];
+            std::string text;
+            std::vector<RE::FormID> who;
+            RE::FormID target = 0;
+            bool anyChanged = false;
+            bool narrate = false;
+            for (const auto id : sc.actors) {
+                const auto at = g_actors.find(id);
+                if (at == g_actors.end()) {
+                    continue;
+                }
+                const ActorState& st = at->second;
+                const auto p = buf.actors.find(id);
+                const auto s = sent.find(id);
+                const bool queued = p != buf.actors.end();
+                // The whole cast: actors whose strategy is shown and announced (not one playing by hand).
+                if (!queued && (!NpcPicks() || !AiDriven(st))) {
+                    continue;
+                }
+                bool changed = false;
+                if (s != sent.end()) {
+                    changed = st.strategy != s->second.first || st.strategyTarget != s->second.second;
+                } else if (queued) {
+                    changed = st.strategy != p->second.from || st.strategyTarget != p->second.fromTarget;
+                }
+                const std::string name = NameOf(ActorFor(id));
+                std::string part = StrategyPhrase(st);
+                if (name.empty() || part.empty()) {
+                    continue;
+                }
+                if (changed) {
+                    anyChanged = true;
+                    const bool said = !queued || p->second.narrate;
+                    narrate = narrate || said;
+                    if (!said) {
+                        if (const std::string observed = ObservedPhrase(st); !observed.empty()) {
+                            part = observed;
+                        }
+                    }
+                }
+                text += (text.empty() ? "" : " ") + name + " " + part + ".";
+                who.push_back(id);
+                if (!target && st.strategyTarget) {
+                    target = st.strategyTarget;
+                }
+            }
+            if (!anyChanged || who.empty()) {
+                return;
+            }
+            for (const auto id : who) {
+                if (const auto at = g_actors.find(id); at != g_actors.end()) {
+                    sent[id] = { at->second.strategy, at->second.strategyTarget };
+                }
+            }
+            if (!target && who.size() > 1) {
+                target = who[1];
+            }
+            fx.strategies.push_back({ who.front(), target, text, text, narrate });
         }
 
         // Caller holds g_lock. Sets the strategy (already allowed).
@@ -1597,13 +1729,16 @@ namespace OrgasmEngine
         void ApplyStrategy(const SceneState& sc, ActorState& st, Strategy s, RE::FormID target, bool announce,
             Effects& fx, bool narrate = true)
         {
+            const Strategy prev = st.strategy;
+            const RE::FormID prevTarget = st.strategyTarget;
             st.strategy = s;
             st.strategyTarget = NeedsTarget(s) ? target : 0;
             st.nextStepAt = Now();
             st.pressesLeft = 0;
             webui_log::info("OrgasmEngine: {:#x} strategy {} target {:#x}", st.id, InfoOf(s).key, st.strategyTarget);
             if (announce) {
-                Announce(sc, st, StrategyPhrase(st), fx, narrate, ObservedPhrase(st));
+                (void)fx;
+                Announce(sc, st, prev, prevTarget, narrate);
             }
         }
 
@@ -1991,9 +2126,17 @@ namespace OrgasmEngine
             if (!who || !target) {
                 return;
             }
+            // The player's presses go on the scene's tally (GetMiniGameSummary), whether they are an actor in it or
+            // joined an NPC scene (playerDriven NPC; not an actor there).
+            const auto tally = [&](SceneState& sc) {
+                if (who == target) {
+                    ++(arouse ? sc.playerArouseSelf : sc.playerCalmSelf);
+                } else {
+                    ++(arouse ? sc.playerArouseOthers : sc.playerCalmOthers)[target];
+                }
+            };
             auto at = g_actors.find(who);
             if (at == g_actors.end()) {
-                // The player joined an NPC scene (playerDriven NPC): not an actor there, the play goes on the scene.
                 if (!IsPlayerFormId(who)) {
                     return;
                 }
@@ -2002,20 +2145,18 @@ namespace OrgasmEngine
                         continue;
                     }
                     if (const auto it = g_scenes.find(st.sid); it != g_scenes.end()) {
-                        SceneState& sc = it->second;
-                        if (arouse) {
-                            sc.playerArouseAt = now;
-                            sc.playerArouseOther = target;
-                        } else {
-                            sc.playerCalmAt = now;
-                            sc.playerCalmOther = target;
-                        }
+                        tally(it->second);
                     }
                     return;
                 }
                 return;
             }
             ActorState& st = at->second;
+            if (IsPlayerFormId(who)) {
+                if (const auto it = g_scenes.find(st.sid); it != g_scenes.end()) {
+                    tally(it->second);
+                }
+            }
             if (who == target) {
                 (arouse ? st.playArouseSelfAt : st.playCalmSelfAt) = now;
             } else if (arouse) {
@@ -2238,11 +2379,14 @@ namespace OrgasmEngine
             }
             for (const auto id : it->second.actors) {
                 g_styleLevels.erase(id);
+                InjuryEngine::ForgetHeals(id);  // Punish / Aid order: heals count for this scene only
                 const auto at = g_actors.find(id);
                 if (at != g_actors.end() && at->second.sid == sid) {
                     g_actors.erase(at);
                 }
             }
+            g_announce.erase(sid);
+            g_announceSent.erase(sid);
             g_scenes.erase(it);
         }
 
@@ -2408,7 +2552,9 @@ namespace OrgasmEngine
             }
             const ActorState& st = at->second;
             // Not a DOM slave: its level waits on DOM, not on a partner, and a slave does not punish its owner.
-            if (!st.dom && !sc.stagePunished && g_settings.stagePunishAfter > 0.0f &&
+            // NPC minigame actions: master and Stuck stage punish both on (default off).
+            if (!st.dom && !sc.stagePunished && g_settings.npcMiniGame && g_settings.stagePunish &&
+                g_settings.stagePunishAfter > 0.0f &&
                 sc.stageElapsed >= g_settings.stagePunishAfter) {
                 StagePunish(sc, st, fx);
             }
@@ -2482,6 +2628,7 @@ namespace OrgasmEngine
                 std::lock_guard lock(g_lock);
                 std::vector<std::int32_t> stale;
                 for (auto& [sid, sc] : g_scenes) {
+                    FlushAnnounces(sc, now, fx);
                     if (!AnyAnimating(sc)) {
                         if (sc.staleSince <= 0.0) {
                             sc.staleSince = now;
@@ -2562,29 +2709,60 @@ namespace OrgasmEngine
                         sc.stageElapsed += dt;
                         sc.animElapsed += dt;
                     }
-                    // Orgasm expectation changed (anyone / only one actor): unforced NPCs on the old default move
-                    // to the new one.
+                    // Orgasm expectation changed (anyone / only one actor), or a clean / prepare began or ended:
+                    // unforced NPCs on the old default move to the new one.
                     const bool expected = AnyExpected(sc);
                     const RE::FormID sole = SoleExpected(sc);
-                    if (expected != sc.anyExpected || sole != sc.soleExpected) {
+                    if (expected != sc.anyExpected || sole != sc.soleExpected || sc.cleaning != sc.lastCleaning ||
+                        sc.preparing != sc.lastPreparing) {
+                        // A clean beginning or ending moves everyone (player too), standing orders included
+                        // (2026-12-13: DoDo kept Bob's "arouse Bob" through a clean): Passive, then the defaults.
+                        // So does a non-sexual edge (nobody / somebody expects an orgasm again) after the start's
+                        // setup (2026-12-13: DoDo kept arousing Bob through a cuddle): Non-sexual, then the defaults.
+                        const bool cleanOnly = (sc.cleaning && !sc.preparing) != (sc.lastCleaning && !sc.lastPreparing);
+                        const bool nonSexualEdge = expected != sc.anyExpected && Now() - sc.beganAt > kRedefaultQuietSecs;
+                        const bool cleanEdge = cleanOnly || nonSexualEdge;
+                        const bool cleanStart = (cleanOnly && sc.cleaning && !sc.preparing) || (nonSexualEdge && !expected);
+                        const char* edgeName = cleanOnly ? "clean" : "non-sexual";
                         sc.anyExpected = expected;
                         sc.soleExpected = sole;
+                        sc.lastCleaning = sc.cleaning;
+                        sc.lastPreparing = sc.preparing;
+                        if (cleanStart) {
+                            // Plays before the clean are not its summary.
+                            sc.lastSummaryAt = Now();
+                        }
                         for (const auto id : sc.actors) {
                             auto at = g_actors.find(id);
-                            if (at == g_actors.end() || !AiDriven(at->second)) {
+                            if (at == g_actors.end() || (!cleanEdge && !AiDriven(at->second))) {
                                 continue;
                             }
                             ActorState& st = at->second;
                             const bool onLast = st.strategy == st.lastDefault &&
                                                 st.strategyTarget == st.lastDefaultTarget;
-                            const bool onDefault = onLast || (expected ? st.strategy == Strategy::kNonSexual
-                                                                       : st.strategy == RoleDefault(sc, st) ||
-                                                                             st.strategy == Strategy::kPassive);
+                            const bool onDefault = cleanEdge || onLast ||
+                                                   (expected ? st.strategy == Strategy::kNonSexual
+                                                             : st.strategy == RoleDefault(sc, st) ||
+                                                                   st.strategy == Strategy::kPassive);
+                            if (cleanEdge && !st.standingKey.empty()) {
+                                webui_log::info("OrgasmEngine: {:#x} standing {} '{}' ends: {} {}", id,
+                                    st.standingOrder ? "order" : "request", st.standingKey, edgeName,
+                                    cleanStart ? "begins" : "ends");
+                                st.standingKey.clear();
+                                st.standingBy = 0;
+                                st.standingText.clear();
+                                st.standingOrder = false;
+                            }
+                            if (cleanEdge) {
+                                StrategyDecision::ClearHold(id);
+                            }
                             RE::FormID nextTarget = 0;
                             const Strategy next = DefaultStrategy(sc, st, nextTarget);
                             if (onDefault && (next != st.strategy || nextTarget != st.strategyTarget)) {
                                 // Expectations set right after the start (Papyrus positions) re-default silently.
-                                const bool announce = Now() - sc.beganAt > kRedefaultQuietSecs;
+                                // Strategies hidden (!NpcPicks): never announced. The player's (clean edge) neither:
+                                // they play by hand.
+                                const bool announce = NpcPicks() && AiDriven(st) && Now() - sc.beganAt > kRedefaultQuietSecs;
                                 ApplyStrategy(sc, st, next, nextTarget, announce, fx);
                                 st.lastDefault = next;
                                 st.lastDefaultTarget = nextTarget;
@@ -3218,6 +3396,8 @@ namespace OrgasmEngine
         s.defaultVictim = ParseStrategy(SexLabNet::GetConfigString("sexlab.minigame.default_strategy_victim", "Passive"),
             Strategy::kPassive);
         s.decisionStrategy = GetConfigBool("sexlab.minigame.decision_strategy", true);
+        s.npcMiniGame = GetConfigBool("sexlab.npc_minigame.enabled", true);
+        s.stagePunish = GetConfigBool("sexlab.npc_minigame.stage_punish", false);
         s.decisionMinConfidence =
             std::clamp(GetConfigFloat("sexlab.minigame.decision_min_confidence", 0.6f), 0.0f, 1.0f);
         s.orderBreakConfidence =
@@ -3239,17 +3419,27 @@ namespace OrgasmEngine
         webui_log::info("OrgasmEngine: config engine_off={} mode={} bonus scale={} clamp={} together_k={} minigame_bonus={} npc "
                         "press={}-{}x/{}s gap={}s rest={}s step={}-{} mutual_target={} passive_share={} budget={} defaults={}/{}/{} "
                         "stage_by_enjoyment={} punish_after={}s hold_max={}s stall_end={}s afterglow={}s "
-                        "max_serial_punish_rejects={} order_break={}",
+                        "max_serial_punish_rejects={} order_break={} npc_minigame={} npc_picks={} stage_punish={}",
             s.engineOff, s.engineOff ? "sexlab" : s.miniGame ? "minigame" : "together", s.bonusScale, s.bonusClamp, s.togetherK, s.miniGameBonusMult,
             kPressMin, kPressMax, kPressTick, kPressGap, kRestSecs, s.npcStepMin, s.npcStepMax, s.mutualTarget, s.passiveShare, s.enjoymentBudget, InfoOf(s.defaultNormal).key,
             InfoOf(s.defaultAggressor).key, InfoOf(s.defaultVictim).key, s.stageAdvancePrimaryEnjoyment, s.stagePunishAfter,
-            s.stageHoldMax, s.stallEndAfter, s.afterglowSeconds, s.maxSerialPunishRejects, s.orderBreakConfidence);
+            s.stageHoldMax, s.stallEndAfter, s.afterglowSeconds, s.maxSerialPunishRejects, s.orderBreakConfidence,
+            s.npcMiniGame, s.decisionStrategy && s.npcMiniGame, s.stagePunish);
     }
 
     bool IsMiniGameEnabled()
     {
         std::lock_guard lock(g_lock);
         return g_settings.miniGame;
+    }
+
+    bool NpcActionAllowed(std::string_view key)
+    {
+        if (key.empty() || !SexLabNet::GetConfigBool("sexlab.npc_minigame.enabled", true)) {
+            return false;
+        }
+        const std::string path = "sexlab.npc_minigame." + std::string(key) + "_action";
+        return SexLabNet::GetConfigBool(path.c_str(), true);
     }
 
     bool IsEngineDisabled()
@@ -3893,6 +4083,11 @@ namespace OrgasmEngine
                 continue;
             }
             const ActorState& st = at->second;
+            // The player is reported from the scene's tally below. NPCs only while they may pick strategies
+            // (NpcPicks off: they play Arouse all on their own, which is no choice of theirs to narrate).
+            if (IsPlayerFormId(id) || (AiDriven(st) && !NpcPicks())) {
+                continue;
+            }
             const bool arouseSelf = st.playArouseSelfAt > since;
             const bool calmSelf = st.playCalmSelfAt > since;
             const bool arouseOther = st.playArouseOtherAt > since && st.playArouseOther;
@@ -3937,20 +4132,65 @@ namespace OrgasmEngine
                 out += (out.empty() ? "" : " ") + line;
             }
         }
-        // The player joined this scene (not an actor in it): their latest press, in their name.
+        // The player (an actor here or joined): every press since the last summary, present tense. Calm part, then
+        // arouse part: "Bob resists his orgasm, while focusing on DoDo's pleasure." Nothing when they did not play.
         {
-            const bool arouse = sc->playerArouseAt > since && sc->playerArouseOther;
-            const bool calm = sc->playerCalmAt > since && sc->playerCalmOther;
-            if (arouse || calm) {
-                const bool useArouse = arouse && (!calm || sc->playerArouseAt >= sc->playerCalmAt);
-                const std::string a = NameOf(RE::PlayerCharacter::GetSingleton());
-                const std::string b = NameOf(ActorFor(useArouse ? sc->playerArouseOther : sc->playerCalmOther));
-                if (!a.empty() && !b.empty()) {
-                    const std::string line =
-                        useArouse ? a + " focused on " + b + "'s pleasure." : a + " held back " + b + "'s orgasm.";
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            const std::string a = NameOf(player);
+            if (!a.empty()) {
+                const auto* base = player->GetActorBase();
+                const std::string own =
+                    base && base->GetSex() == RE::SEX::kFemale ? "her" : "his";
+                // The others' part: one named actor, or "everyone" when presses went to 2+ others.
+                const auto others = [&](const std::map<RE::FormID, int>& m) -> std::string {
+                    if (m.empty()) {
+                        return "";
+                    }
+                    if (m.size() > 1) {
+                        return "everyone";
+                    }
+                    return NameOf(ActorFor(m.begin()->first));
+                };
+                std::string arousePart;
+                {
+                    const std::string o = others(sc->playerArouseOthers);
+                    const bool self = sc->playerArouseSelf > 0;
+                    if (self && !o.empty()) {
+                        arousePart = "mutual pleasure";
+                    } else if (!o.empty()) {
+                        arousePart = (o == "everyone" ? std::string("everyone else") : o) + "'s pleasure";
+                    } else if (self) {
+                        arousePart = own + " own pleasure";
+                    }
+                }
+                std::string calmPart;
+                {
+                    const std::string o = others(sc->playerCalmOthers);
+                    const bool self = sc->playerCalmSelf > 0;
+                    if (self && !o.empty()) {
+                        calmPart = "holds back everyone's orgasm";
+                    } else if (!o.empty()) {
+                        calmPart = "holds back " + o + "'s orgasm";
+                    } else if (self) {
+                        calmPart = "resists " + own + " orgasm";
+                    }
+                }
+                std::string line;
+                if (!calmPart.empty() && !arousePart.empty()) {
+                    line = a + " " + calmPart + ", while focusing on " + arousePart + ".";
+                } else if (!calmPart.empty()) {
+                    line = a + " " + calmPart + ".";
+                } else if (!arousePart.empty()) {
+                    line = a + " focuses on " + arousePart + ".";
+                }
+                if (!line.empty()) {
                     out += (out.empty() ? "" : " ") + line;
                 }
             }
+            sc->playerArouseSelf = 0;
+            sc->playerCalmSelf = 0;
+            sc->playerArouseOthers.clear();
+            sc->playerCalmOthers.clear();
         }
         sc->lastSummaryAt = now;
         return out;
@@ -4264,6 +4504,14 @@ namespace OrgasmEngine
                     InfoOf(strategy).key, static_cast<std::int32_t>(st.role), g_settings.miniGame);
                 return false;
             }
+            if (!NpcPicks()) {
+                RE::FormID fixedTarget = 0;
+                if (strategy != DefaultStrategy(sc, st, fixedTarget)) {
+                    webui_log::info("OrgasmEngine: {:#x} strategy {} not allowed (NPC strategy picks off)", st.id,
+                        InfoOf(strategy).key);
+                    return false;
+                }
+            }
             if (NeedsTarget(strategy)) {
                 const auto valid = [&](RE::FormID id) {
                     const auto at = g_actors.find(id);
@@ -4508,7 +4756,7 @@ namespace OrgasmEngine
     bool IsStrategyDecisionEnabled()
     {
         std::lock_guard lock(g_lock);
-        return g_settings.miniGame && g_settings.decisionStrategy;
+        return NpcPicks();
     }
 
     double GetDecisionMinConfidence()
@@ -4857,6 +5105,81 @@ namespace OrgasmEngine
             webui_log::info("OrgasmEngine: no decision, obeys: {:#x} -> '{}' ({})", targetId, key,
                 result == DecisionResult::kChanged ? "applied" : "not applied");
             return result;
+        }
+
+        // Requests switch at once (2026-12-13): an ask / order / punishment applies its key when it goes out, and the
+        // answer can only take it back (RevertRequest). Under g_lock: the strategy before it, per target.
+        struct RequestUndo
+        {
+            Strategy prev = Strategy::kPassive;
+            RE::FormID prevTarget = 0;
+            std::string key;
+        };
+        std::unordered_map<RE::FormID, RequestUndo> g_requestUndo;
+
+        // Game thread. Applies key now for an engine-played, non-DOM target (a DOM slave's obedience roll still
+        // decides). true when applied or already on it.
+        bool ApplyRequestNow(RE::FormID targetId, const std::string& key)
+        {
+            Effects fx;
+            bool applied = false;
+            {
+                std::lock_guard lock(g_lock);
+                const auto at = g_actors.find(targetId);
+                const SceneState* sc = at != g_actors.end() ? SceneOf(at->second) : nullptr;
+                if (!sc || key.empty() || at->second.dom || !AiDriven(at->second) || !g_settings.miniGame) {
+                    return false;
+                }
+                ActorState& st = at->second;
+                if (CurrentRequestKey(*sc, st) == key) {
+                    g_requestUndo.erase(targetId);
+                    applied = true;
+                } else {
+                    const Strategy prev = st.strategy;
+                    const RE::FormID prevTarget = st.strategyTarget;
+                    Strategy s = Strategy::kCount;
+                    RE::FormID t = 0;
+                    if (ParseRequest(*sc, st, key, s, t) && SetStrategyLocked(*sc, st, s, t, false, fx)) {
+                        g_requestUndo[targetId] = RequestUndo{ prev, prevTarget, key };
+                        applied = true;
+                    }
+                }
+            }
+            PostEffects(std::move(fx));
+            webui_log::info("OrgasmEngine: request switches {:#x} -> '{}' at once ({})", targetId, key,
+                applied ? "applied" : "not applied");
+            return applied;
+        }
+
+        // Game thread. The request's answer: a refusal (refused) goes back to the strategy before ApplyRequestNow,
+        // while the actor is still on the requested key; anything else keeps it.
+        void SettleRequest(RE::FormID targetId, const std::string& key, bool refused)
+        {
+            Effects fx;
+            {
+                std::lock_guard lock(g_lock);
+                const auto it = g_requestUndo.find(targetId);
+                if (it == g_requestUndo.end() || it->second.key != key) {
+                    return;
+                }
+                const RequestUndo undo = it->second;
+                g_requestUndo.erase(it);
+                const auto at = g_actors.find(targetId);
+                const SceneState* sc = at != g_actors.end() ? SceneOf(at->second) : nullptr;
+                if (!refused || !sc || CurrentRequestKey(*sc, at->second) != key ||
+                    !StrategyAllowed(*sc, at->second, undo.prev)) {
+                    return;
+                }
+                ApplyStrategy(*sc, at->second, undo.prev, undo.prevTarget, true, fx, false);
+                webui_log::info("OrgasmEngine: {:#x} refused '{}': back to {}", targetId, key, InfoOf(undo.prev).key);
+            }
+            PostEffects(std::move(fx));
+        }
+
+        bool Refusal(DecisionResult r)
+        {
+            return r == DecisionResult::kKept || r == DecisionResult::kLowConfidence ||
+                   r == DecisionResult::kHeldByOrder;
         }
 
         struct PunishPlan
@@ -5262,6 +5585,7 @@ namespace OrgasmEngine
                 // result: the decision's, or the no-decision obedience (fallback / DOM roll).
                 const auto finish = [plan, punisherId, targetId](DecisionResult result) {
                     if (!plan.requestKey.empty()) {
+                        SettleRequest(targetId, plan.requestKey, Refusal(result));
                         FinishRequest(plan.requestBy, targetId, plan.requestOrder, plan.requestKey, plan.requestText,
                             plan.direct, result);
                     } else if ((result == DecisionResult::kKept || result == DecisionResult::kLowConfidence) &&
@@ -5271,6 +5595,10 @@ namespace OrgasmEngine
                     }
                 };
                 auto answered = [plan, punisherId, targetId, finish](DecisionResult result) {
+                    // A refused comply takes the at-once switch back first, so the reject count sees the refusal.
+                    if (!plan.requestKey.empty() && Refusal(result)) {
+                        SettleRequest(targetId, plan.requestKey, true);
+                    }
                     NotePunishAnswer(targetId, plan, result);  // the LLM's answer only, not DOM's roll
                     if (result == DecisionResult::kDropped || result == DecisionResult::kUnknown) {
                         // No decision. The punishment is already applied; a DOM slave now rolls obedience (most likely
@@ -5291,6 +5619,8 @@ namespace OrgasmEngine
                 // An order with the punishment, or a punishment for a refused request: after the reply, only "does it
                 // comply" is asked (the key applies on comply). A plain punishment: the strategy decision.
                 if (!plan.requestKey.empty()) {
+                    // The order applies at once (2026-12-13); the comply answer may only take it back.
+                    ApplyRequestNow(targetId, plan.requestKey);
                     StrategyDecision::RequestComply(targetId, "punished", line, plan.requestBy, plan.requestKey,
                         plan.requestText, std::move(answered));
                 } else {
@@ -5508,10 +5838,14 @@ namespace OrgasmEngine
             } else {
                 NarrateRequest(line, asker, asked, direct);
             }
-            // After target's reply, only "does it comply" is asked; the requested key applies on comply.
+            // The key applies at once (2026-12-13); after target's reply, "does it comply" may only take it back.
+            if (!requestKey.empty()) {
+                ApplyRequestNow(target, requestKey);
+            }
             StrategyDecision::RequestComply(target, order ? "ordered" : "asked", line, byId, requestKey, text,
                 [byId, target, order, requestKey, text, direct](DecisionResult result) {
                     const auto finish = [=](DecisionResult r) {
+                        SettleRequest(target, requestKey, Refusal(r));
                         FinishRequest(byId, target, order, requestKey, text, direct, r);
                     };
                     // No decision (SkyrimNet off, no decisions provider, strategy decisions off, a failed request): a
@@ -5592,7 +5926,7 @@ namespace OrgasmEngine
         if (!punisher) {
             return false;
         }
-        amount = InjuryEngine::Installed() ? std::clamp(amount, 1, InjuryEngine::MaxStrikes()) : 1;
+        amount = InjuryEngine::Installed() ? std::max(amount, 1) : 1;
         // Punish spells (weak attack / Injury Engine torture) read spell lists outside the engine lock.
         const auto spells = Aid::PunishSpells(punisher);
         const Aid::WeakSpell* spell = Aid::FindWeakSpell(spells, method);
@@ -6064,7 +6398,7 @@ namespace OrgasmEngine
             v.domStepChance = at->second.domStepChance;
             v.domLabel = at->second.domLabel;
             v.denied = at->second.sceneBlocked;
-            if (g_settings.miniGame && AiDriven(at->second)) {
+            if (NpcPicks() && AiDriven(at->second)) {
                 v.strategy = HudLabel(at->second);
             }
             v.magicka = pct(RE::ActorValue::kMagicka);
@@ -6178,6 +6512,18 @@ namespace OrgasmEngine
             return false;
         }
         sid = st->sid;
+        return true;
+    }
+
+    bool SceneGenerationOf(RE::Actor* actor, std::uint64_t& generation)
+    {
+        std::lock_guard lock(g_lock);
+        const auto* st = Find(actor);
+        const auto* sc = st ? SceneOf(*st) : nullptr;
+        if (!sc) {
+            return false;
+        }
+        generation = sc->generation;
         return true;
     }
 
@@ -6302,6 +6648,9 @@ namespace OrgasmEngine
         }
         std::lock_guard lock(g_lock);
         g_scenes.clear();
+        g_announce.clear();
+        g_announceSent.clear();
+        g_requestUndo.clear();
         g_styleLevels.clear();
         g_actors.clear();
         g_domOrders.clear();
@@ -6454,6 +6803,9 @@ namespace OrgasmEngine
     {
         std::lock_guard lock(g_lock);
         g_scenes.clear();
+        g_announce.clear();
+        g_announceSent.clear();
+        g_requestUndo.clear();
         g_styleLevels.clear();
         g_actors.clear();
         g_domOrders.clear();

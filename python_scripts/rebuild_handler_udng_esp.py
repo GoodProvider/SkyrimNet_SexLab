@@ -4,6 +4,8 @@ import shutil
 import struct
 from pathlib import Path
 
+from check_handler_vmad import check_plugin, verify_vmad
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "SkyrimNet_SexLab_Handler_DOM.esp"
 DST = ROOT / "SkyrimNet_SexLab_Handler_UDNG.esp"
@@ -19,7 +21,9 @@ def sub(typ: bytes, payload: bytes) -> bytes:
 
 
 def wstr(s: str) -> bytes:
-    b = zstr(s)
+    # VMAD wstring: uint16 length + bytes, NO trailing NUL (a NUL here shifted every later
+    # field and crashed the game on load, 0.37.10/0.37.11).
+    b = s.encode("ascii")
     return struct.pack("<H", len(b)) + b
 
 
@@ -36,18 +40,11 @@ def main() -> None:
     # skip script name + flags + nprop
     nlen = struct.unpack_from("<H", rest, 0)[0]
     rest = rest[2 + nlen + 1 + 2 :]
-    old_pr = b"SkyrimNet_SexLab_Handler_DOM_PR\x00"
-    new_pr = b"SkyrimNet_SexLab_Handler_UDNG_PR\x00"
-    if old_pr not in rest:
-        raise SystemExit("DOM PR script name not found in VMAD tail")
+    old_pr = wstr("SkyrimNet_SexLab_Handler_DOM_PR")
+    new_pr = wstr("SkyrimNet_SexLab_Handler_UDNG_PR")
+    if rest.count(old_pr) != 1:
+        raise SystemExit("DOM PR script wstring not found exactly once in VMAD tail")
     rest = rest.replace(old_pr, new_pr, 1)
-    # length prefix before PR name is uint16 0x001f (31); UDNG PR is 32 bytes with NUL
-    rest = rest.replace(struct.pack("<H", len(old_pr)) + new_pr, struct.pack("<H", len(new_pr)) + new_pr, 1)
-    # replace may have left 1f 00 + new 32-byte name if replace order was wrong
-    idx = rest.find(new_pr)
-    if idx < 2:
-        raise SystemExit("PR name missing after swap")
-    rest = rest[: idx - 2] + struct.pack("<H", len(new_pr)) + rest[idx:]
 
     vmad = bytearray()
     vmad += struct.pack("<HHH", 5, 2, 1)
@@ -55,6 +52,7 @@ def main() -> None:
     vmad += b"\x00"
     vmad += struct.pack("<H", 0)
     vmad += rest
+    verify_vmad(bytes(vmad))  # raises VmadError on a malformed VMAD; nothing is written
 
     data = b""
     data += sub(b"EDID", zstr("skyrimnet_sexlab_udng_handler"))
@@ -104,6 +102,7 @@ def main() -> None:
         shutil.copy2(DST, BAK)
     DST.write_bytes(tes4 + grup)
     print("wrote", DST, "bytes", DST.stat().st_size)
+    print(check_plugin(DST))
 
 
 if __name__ == "__main__":

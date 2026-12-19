@@ -904,6 +904,14 @@ Function LastStage_OnSelect(int scene_sid, int choice)
     endif
 EndFunction
 
+; The last-stage list's idle wait ran out (Hud Tick; asked again every second while the list is up).
+Function LastStage_OnIdle(int scene_sid, int choice)
+    SkyrimNet_SexLab_Scene sl_scene = GetSceneBySid(scene_sid)
+    if sl_scene
+        sl_scene.LastStage_OnIdle(choice)
+    endif
+EndFunction
+
 Function WebUI_OnYesNoResult(int creator_sid, int button)
     SkyrimNet_SexLab_Scene_Creator creator = GetCreatorBySid(creator_sid)
     if creator

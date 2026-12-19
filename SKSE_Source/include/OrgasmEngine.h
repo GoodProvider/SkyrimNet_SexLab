@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "OrgasmEngineAPI.h"
@@ -34,7 +35,7 @@ namespace OrgasmEngine
         kDeny = 6,        // deny {target}: calm the target
         kDenyOthers = 7,  // deny others: calm every other actor (not self). Was tease (dropped 0.38).
         kFocused = 8,     // arouse {target}
-        kNonSexual = 9,   // non-sexual: no presses; the default when no actor expects orgasm
+        kNonSexual = 9,   // non-sexual: no presses; the default when no actor expects orgasm (a clean: Passive)
         kCount = 10,
     };
 
@@ -44,6 +45,9 @@ namespace OrgasmEngine
     /// Re-reads the sexlab.enjoyment.* / sexlab.minigame.* dashboard values.
     void ReloadConfig();
     bool IsMiniGameEnabled();
+    /// NPC minigame actions: master (sexlab.npc_minigame.enabled) and sexlab.npc_minigame.<key>_action both on.
+    /// key: punish | aid | deny_orgasm | allow_orgasm. Read live (no ReloadConfig needed).
+    bool NpcActionAllowed(std::string_view key);
     /// sexlab.enjoyment.engine_disabled: SexLab owns enjoyment and orgasms (thread.DisableAllOrgasms off).
     bool IsEngineDisabled();
 
@@ -129,9 +133,10 @@ namespace OrgasmEngine
     void SetEndingTarget(std::int32_t sid, RE::Actor* lead, std::int32_t target);
     // Seconds left on the timed final stage (unpaused, animating); -1 when not in one.
     float FinalStageRemaining(std::int32_t sid);
-    /// The silence nudge's text: one sentence per actor of the anchor's scene who played the mini-game since the last
-    /// summary (at most 30 s back), from their latest play ("Bob focused on Coralyn's pleasure. Mary resisted her
-    /// orgasm."). "" when nobody played. Marks the scene's plays as summarized.
+    /// The silence nudge's text: one sentence per NPC of the anchor's scene who played the mini-game since the last
+    /// summary (at most 30 s back), from their latest play ("Mary resisted her orgasm."), only while NPCs pick
+    /// strategies (NpcPicks). Then the player's presses since the last summary, present tense ("Bob resists his
+    /// orgasm, while focusing on Coralyn's pleasure."). "" when nobody played. Clears the player's tally.
     std::string GetMiniGameSummary(RE::Actor* anyInScene);
     bool IsPlayerScenePaused();
     /// Pause state of the anchor actor's scene (HUD: the player, or the NPC the player took control of).
@@ -331,7 +336,7 @@ namespace OrgasmEngine
     /// method: slap / pinch / punch / pull, one of Aid::PunishSpells (weak attack spells, a non-lethal hit; with Injury
     /// Engine, its torture spells) or a free
     /// phrase ("biting"). location: body part ("" / "body": none named). reason: "" drops the "because ..." clause.
-    /// amount: hits (Injury Engine damage_amount, clamped to 1..its max_strikes); above 1 the line says "N times".
+    /// amount: hits (Injury Engine damage_amount, at least 1, no upper limit); above 1 the line says "N times".
     /// fromPlayer (HUD panel): Injury Engine never narrates and the line is NarratePlayer'd. Any thread. False when refused.
     /// orderKey (one of GetRequestOptions(target) keys, honored only when reason is GetCurrentStrategyReason(target)):
     /// the line adds ", and orders them to <text>", the decision gets it as ordered_key and the agree / refuse answer
@@ -429,9 +434,12 @@ namespace OrgasmEngine
     bool SetPlayerDriven(RE::Actor* actor, bool on);
     /// The actor's managed scene id; false when none.
     bool SceneIdOf(RE::Actor* actor, std::int32_t& sid);
+    /// The actor's managed scene generation: a new value for each new scene and each cast change (Punish panel
+    /// resets its remembered part on a change). False when none.
+    bool SceneGenerationOf(RE::Actor* actor, std::uint64_t& generation);
 
-    /// Shell narration with the mod's rule: DirectNarration when the player is source or target,
-    /// else DirectNarration_Optional(event_type, ...) which falls back to RegisterEvent (never dropped).
+    /// Optional shell narration (Effect_Narrate): DirectNarration_Optional(event_type, ...), which falls back to
+    /// RegisterEvent when the speech queue is busy (never dropped). Also in player scenes.
     void Narrate(const std::string& eventType, const std::string& msg, RE::Actor* source, RE::Actor* target);
     /// Always DirectNarration (player Force: the player's own deliberate act).
     void NarrateDirect(const std::string& msg, RE::Actor* source, RE::Actor* target);

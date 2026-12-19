@@ -65,6 +65,8 @@ Function Setup()
     UnRegisterForModEvent("SkyrimNet_OnPluginConfigSaved")
     RegisterForModEvent("SkyrimNet_OnPluginConfigSaved", "OnPluginConfigSaved")
 
+    ; Before ApplyPluginConfig: the engine reloads with the patched mode.
+    MiniGame_FomodApply()
     ApplyPluginConfig()
     VirginBlood_FomodApply()
     CorpsePatch_Check()
@@ -274,6 +276,72 @@ Function VirginBlood_FomodApply()
         MiscUtil.WriteToFile(folder+"virgin_blood_applied.txt", "applied", append=False)
     endif
     Trace("VirginBlood_FomodApply", "virgin_blood -> true ok:"+ok)
+EndFunction
+
+; FOMOD page "Multi-orgasm Mini Game" always installs fomod/minigame_page.txt, plus one marker per checked box:
+; minigame_multi.txt (Allow multi-orgasm), minigame_play.txt (Allow mini-game), minigame_npc.txt (Allow NPCs to play).
+; minigame_applied.txt keeps the last applied choice as three 0/1 digits (none yet: "111", the dashboard defaults).
+; Only a box that changed since then is applied, so clicking through with the defaults never overrides the
+; dashboard, and a reinstall with other boxes does apply. Orgasm mode is the mini-game only with multi and play both on.
+Function MiniGame_FomodApply()
+    String folder = "Data/SKSE/Plugins/SkyrimNet_SexLab/fomod/"
+    if !MiscUtil.FileExists(folder+"minigame_page.txt")
+        return
+    endif
+    String now = "0"
+    if MiscUtil.FileExists(folder+"minigame_multi.txt")
+        now = "1"
+    endif
+    if MiscUtil.FileExists(folder+"minigame_play.txt")
+        now += "1"
+    else
+        now += "0"
+    endif
+    if MiscUtil.FileExists(folder+"minigame_npc.txt")
+        now += "1"
+    else
+        now += "0"
+    endif
+    String prev = "111"
+    if MiscUtil.FileExists(folder+"minigame_applied.txt")
+        String saved = StringUtil.Substring(MiscUtil.ReadFromFile(folder+"minigame_applied.txt"), 0, 3)
+        if StringUtil.GetLength(saved) == 3
+            prev = saved
+        endif
+    endif
+    if now == prev
+        return
+    endif
+    bool modeNow = StringUtil.Substring(now, 0, 2) == "11"
+    bool modePrev = StringUtil.Substring(prev, 0, 2) == "11"
+    bool npcNow = StringUtil.GetNthChar(now, 2) == "1"
+    bool npcPrev = StringUtil.GetNthChar(prev, 2) == "1"
+    String patch = ""
+    if modeNow != modePrev
+        String mode = "Always Orgasm Together at the end"
+        if modeNow
+            mode = "Multi-Orgasm Mini-game"
+        endif
+        patch = "\"enjoyment\": { \"mode\": \"" + mode + "\" }"
+    endif
+    if npcNow != npcPrev
+        if patch != ""
+            patch += ", "
+        endif
+        String npcValue = "false"
+        if npcNow
+            npcValue = "true"
+        endif
+        patch += "\"npc_minigame\": { \"enabled\": " + npcValue + " }"
+    endif
+    bool ok = true
+    if patch != ""
+        ok = SkyrimNetApi.PatchConfig(PLUGIN_CONFIG, "{ \"sexlab\": { " + patch + " } }")
+    endif
+    if ok
+        MiscUtil.WriteToFile(folder+"minigame_applied.txt", now, append=False)
+    endif
+    Trace("MiniGame_FomodApply", "boxes "+prev+" -> "+now+" patch:"+patch+" ok:"+ok)
 EndFunction
 
 ; Dead actors can join scenes needs the SexLab 1.66 corpse patch (FOMOD option) unless P+. Always re-hashes, so

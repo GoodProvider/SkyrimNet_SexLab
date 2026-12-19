@@ -1095,7 +1095,7 @@ namespace AnimEngineOrgasm
             must += NamesClause(forced_n, "is forced to orgasm by " + player_name + ".",
                 "are forced to orgasm by " + player_name + ".");
             must += NamesClause(orgasm_n, "is orgasming.", "are orgasming.");
-            must += NamesClause(again_n, "is orgasming. again.", "are orgasming again.");
+            must += NamesClause(again_n, "is orgasming again.", "are orgasming again.");
             for (const auto& [band, names] : denied_n)
                 must += BandLeadIn(band) + NamesClause(names, "was denied an orgasm by " + player_name + ".",
                                                "were denied an orgasm by " + player_name + ".");

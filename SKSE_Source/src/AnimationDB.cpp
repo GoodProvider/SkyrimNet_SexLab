@@ -2682,6 +2682,14 @@ CREATE TABLE IF NOT EXISTS anim_enabled (
                     webui_log::info("AnimationDB: rank dropped {} rows that don't fit the cast genders",
                         before - keys.size());
             }
+            // An automatic pick plays a described animation whenever one fits (2026-12-13): the same top-N random
+            // pick left undescribed rows in reach (fdThreesome). None described: keep them all.
+            if (std::any_of(keys.begin(), keys.end(), [](const auto& k) { return k.first.described == 1; })) {
+                const auto before = keys.size();
+                std::erase_if(keys, [](const auto& k) { return k.first.described == 0; });
+                if (keys.size() != before)
+                    webui_log::info("AnimationDB: rank dropped {} undescribed rows", before - keys.size());
+            }
             std::stable_sort(keys.begin(), keys.end(), [](const auto& a, const auto& b) {
                 if (a.first.described != b.first.described)
                     return a.first.described > b.first.described;

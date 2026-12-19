@@ -174,22 +174,36 @@ bool Function InjuryEngineInstalled() global native
 bool Function HasAidOptions(Actor akActor) global native
 ; In a managed scene with someone else in it (skyrimnet_sexlab_can_punish).
 bool Function CanPunish(Actor akActor) global native
+; NPC minigame actions (dashboard): master sexlab.npc_minigame.enabled and sexlab.npc_minigame.<key>_action both on.
+; key: punish | aid | deny_orgasm | allow_orgasm.
+bool Function NpcActionAllowed(String key) global native
 
-; Eligibility keys (StorageUtil ints) for the SexLab_Aid / SexLab_Scene_Punish papyrus_util rules. Set per position at
-; scene begin, refreshed after an aid (potions run out), cleared at scene end.
+; Eligibility keys (StorageUtil ints) for the SexLab_Aid / SexLab_Scene_Punish / SexLab_DenyOrgasm / SexLab_AllowOrgasm
+; papyrus_util rules. Set per position at scene begin, refreshed after an aid (potions run out), cleared at scene end.
+; Each also needs its NPC minigame actions toggle (NpcActionAllowed).
 Function ActionKeys_Refresh(Actor akActor) global
     if akActor == None
         return
     endif
-    if HasAidOptions(akActor)
+    if NpcActionAllowed("aid") && HasAidOptions(akActor)
         StorageUtil.SetIntValue(akActor, "skyrimnet_sexlab_can_aid", 1)
     else
         StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_aid")
     endif
-    if CanPunish(akActor)
+    if NpcActionAllowed("punish") && CanPunish(akActor)
         StorageUtil.SetIntValue(akActor, "skyrimnet_sexlab_can_punish", 1)
     else
         StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_punish")
+    endif
+    if NpcActionAllowed("deny_orgasm")
+        StorageUtil.SetIntValue(akActor, "skyrimnet_sexlab_can_deny_orgasm", 1)
+    else
+        StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_deny_orgasm")
+    endif
+    if NpcActionAllowed("allow_orgasm")
+        StorageUtil.SetIntValue(akActor, "skyrimnet_sexlab_can_allow_orgasm", 1)
+    else
+        StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_allow_orgasm")
     endif
     StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_force") ; removed Force action
 EndFunction
@@ -200,6 +214,8 @@ Function ActionKeys_Clear(Actor akActor) global
     endif
     StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_aid")
     StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_punish")
+    StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_deny_orgasm")
+    StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_allow_orgasm")
     StorageUtil.UnsetIntValue(akActor, "skyrimnet_sexlab_can_force") ; removed Force action
 EndFunction
 
@@ -455,15 +471,15 @@ Function Effect_NarrateOptional(String msg, Actor source, Actor target) global
     endif
 EndFunction
 
-; Engine narrations as short-lived events only (no DN, no history), e.g. the HUD's speed change. Stable eventId per
-; (type, source, target) so a repeat replaces the previous one instead of stacking. Mini-game plays are no longer
-; sent here: the silence nudge carries them (GetMiniGameSummary).
+; Optional engine narration, e.g. the HUD's speed change: a DirectNarration when the speech queue is free and the
+; cooldown passes, otherwise a remembered event (never dropped). Mini-game plays are not sent here: the silence nudge
+; carries them (GetMiniGameSummary).
 Function Effect_Narrate(String event_type, String msg, Actor source, Actor target) global
-    if msg == "" || source == None || target == None
+    if msg == "" || source == None
         return
     endif
-    int ttlMs = 30000
-    String eventId = event_type + "_" + source.GetFormID() + "_" + target.GetFormID()
-    SkyrimNetApi.RegisterShortLivedEvent(eventId, event_type, msg, "", ttlMs, source, target)
-    SkyrimNet_SexLab_WebUI.TraceLog("SkyrimNet_SexLab_OrgasmEngine", "Effect_Narrate", "short-lived "+eventId+" msg:"+msg)
+    if target == None
+        target = source
+    endif
+    SkyrimNet_SexLab_Utilities.DirectNarration_Optional(event_type, msg, source, target, False)
 EndFunction

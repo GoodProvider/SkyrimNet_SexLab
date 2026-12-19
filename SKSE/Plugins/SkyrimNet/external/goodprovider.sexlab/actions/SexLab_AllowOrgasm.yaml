@@ -18,5 +18,9 @@ eligibilityRules:
         arguments: [currentActor, SexLabAnimatingFaction]
         comparisonOperator: ">"
         expectedValue: 0
+      - decoratorName: papyrus_util
+        arguments: ["HasIntValue", currentActor, "skyrimnet_sexlab_can_allow_orgasm"]
+        comparisonOperator: "=="
+        expectedValue: true
     logicalOperator: AND
     required: true

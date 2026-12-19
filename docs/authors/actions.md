@@ -131,7 +131,7 @@ There are no Arouse / Calm LLM actions. `SexLab_Arouse` / `SexLab_Calm` were rem
 | `SexLab_Aid` | `Actions.LLM_Aid` | `speaker`, `target` (can be the speaker), `kind` (`heal` / `stamina`) | `skyrimnet_sexlab_can_aid`: an affordable healing / stamina spell or such a potion, food, drink or ingredient |
 | `SexLab_Scene_Punish` | `Actions.LLM_Punish` | `speaker`, `target` (anyone else in the scene, the player included), `method`, `part`, `reason` | `skyrimnet_sexlab_can_punish`: in a managed scene with someone else in it |
 
-- `OrgasmEngine.ActionKeys_Refresh` sets both keys per position from `Scene.Engine_BeginScene` (natives `HasAidOptions` / `CanPunish`). `LLM_Aid` refreshes them after a use, because potions run out. `ActionKeys_Clear` runs at scene end.
+- `OrgasmEngine.ActionKeys_Refresh` sets both keys per position from `Scene.Engine_BeginScene` (natives `HasAidOptions` / `CanPunish`), each only while its dashboard toggle under **NPC minigame actions** is on (native `NpcActionAllowed("aid" | "punish")`: master `sexlab.npc_minigame.enabled` and `sexlab.npc_minigame.<key>_action`). `LLM_Aid` refreshes them after a use, because potions run out. `ActionKeys_Clear` runs at scene end.
 - **Aid:** native `OrgasmEngine.Aid` picks the speaker's strongest affordable spell for `kind`, otherwise its strongest potion, food or ingredient (`Aid.cpp`). A spell costs its magicka; a potion / food is consumed.
 - **Punish:** native `OrgasmEngine.Punish`, the same engine path as the HUD Punish key: "Bob punishes Nina by pinching Nina's nipples, because Nina refused Bob's order to …" `method` is `slap` / `pinch` / `punch` / `pull`, a Novice / Apprentice Damage Health spell the speaker knows (a non-lethal hit of the spell's smallest magnitude, no real cast; "by hitting Nina's ass with Sparks"), or a free phrase ("biting"). `part` names where ("body": none); an empty `reason` drops ", because …". No strategy or forced state is set. The narration's source is the speaker and its target the punished actor, so SkyrimNet picks the target to answer, and that line runs the normal strategy decision.
 - The name is `SexLab_Scene_Punish` because `Sexlab_Punish` is already the out-of-scene spanking / whipping category action.
@@ -142,7 +142,7 @@ There are no Arouse / Calm LLM actions. `SexLab_Arouse` / `SexLab_Calm` were rem
 
 ## Orgasm denial actions
 
-`SexLab_DenyOrgasm` and `SexLab_AllowOrgasm` take `speaker` + dynamic `target`, and are eligible while the speaker is in `SexLabAnimatingFaction`. They call `SkyrimNet_SexLab_Actions.LLM_DenyOrgasm` / `LLM_AllowOrgasm`, and from there `Scene.SetDenyOrgasm(target, deny, speaker, from_llm=true)`.
+`SexLab_DenyOrgasm` and `SexLab_AllowOrgasm` take `speaker` + dynamic `target`, and are eligible while the speaker is in `SexLabAnimatingFaction` and has `skyrimnet_sexlab_can_deny_orgasm` / `skyrimnet_sexlab_can_allow_orgasm` (set by `ActionKeys_Refresh` from `NpcActionAllowed("deny_orgasm" | "allow_orgasm")`, cleared at scene end). They call `SkyrimNet_SexLab_Actions.LLM_DenyOrgasm` / `LLM_AllowOrgasm`, and from there `Scene.SetDenyOrgasm(target, deny, speaker, from_llm=true)`.
 
 - **Aggressor only.** YAML can only check the faction, so Papyrus enforces the rest. Nothing happens unless all of these hold:
   - speaker and target are in the same scene,

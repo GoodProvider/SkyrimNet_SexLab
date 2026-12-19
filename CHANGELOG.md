@@ -1,5 +1,52 @@
 # Changelog
 
+## Unreleased — since [0.37.11](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11)
+
+### Plugins
+- **Handler_UDNG.esp crash on load (2026-12-13):** the quest's script data (VMAD) had string lengths one too long. The engine read a garbage property name for `SkyrimNet_SexLab_Handler_UDNG_PR` and could abort the game (0xC0000409, no crash log) while loading a save or on `coc` from the main menu, depending on load order. Affects 0.37.10 and 0.37.11. The plugin is rebuilt; `make check-pex` now validates the handler plugins.
+
+### Narration
+- **Faster / slower is narrated (2026-12-18):** Num + / Num - in a scene now says "Bob picks up the pace to forceful." when nobody is talking, and otherwise is remembered as an event. It was a 30 s note for the AI only, so nothing was heard.
+- **Victim start without the repeat (2026-12-13):** "Bob and Thorald rape DoDo. DoDo is receiving anal sex from Bob." The old "Bob is sexually assaulting DoDo." is gone from the start, and "rape" is no longer capitalized.
+- **Victim scenes say who does what (2026-12-13):** the start reads "Bob initiates: Bob rapes DoDo. DoDo lays on back …" ("Bob and Mary rape DoDo.", "Bob rapes Mary and DoDo."), the end "Bob finishes raping DoDo." (was "Bob finish sexual activities DoDo."). Cuddles and cleans are forced: "Bob forces Mary to cuddle.", "Bob forces Mary to clean Bob's cock." Kissing, comforting and showing affection keep their own verb ("Bob kisses Mary.").
+- **Switches in victim scenes name who forces it (2026-12-13):** a new animation reads "Bob forces DoDo to cuddle, Bob moves behind DoDo …", "Bob and Mary rape Tom, …" or "Bob and Mary force DoDo to clean Bob's cock.", naming every assailant (was "Bob normally changes to …").
+- **Orgasm that ends the play (2026-12-13):** when an orgasm jumps the scene to its last stage, the last stage's description goes out first as an event (only when it differs from the stage before), then the orgasm narration right after it. The orgasm narration had waited up to 30 s.
+- **"Bob is orgasming. again."** now reads "Bob is orgasming again."
+- **First times read as fact (2026-12-13):** Lover's Ledger first times and intersex lines are part of the start narration again, instead of a separate "Bob (to DoDo): [sexlab start info] …" message. Only when the start would go over the narration length are they sent on their own, without names attached.
+
+### Animations and WebUI
+- **Described animations first (2026-12-13):** when the mod picks an animation on its own (scene start, next animation, clean, prepare), it picks one with a description whenever one fits.
+- **Animation Selection opens on "described" (2026-12-13):** the has-description filter defaults to described. Your own choice stays for the session. When no animation is described, the list falls back to any.
+- **After a prepare (2026-12-13):** adding a "prepare Bob" animation moves the Intent pulldown on to what comes next: vaginal (a woman and a man) or anal (two men).
+- **Description Editor (2026-12-13):** the selection always has a current animation when it isn't empty. An animation you add becomes current; removing the current one makes the next one current.
+- **Remove actors (2026-12-13):** the actor tables of the Scene Creator and the Description Editor have a **−** button in a new first column. In the Description Editor it takes an actor out of the running scene: pick an animation for the smaller cast (or let SexLab choose) and close; **+** brings them back before that, and Cancel undoes it.
+- **Victim follows the actor (2026-12-13):** moving an actor up or down in the Description Editor's actor table moves their victim mark with them.
+- **Empty animation list (2026-12-13):** when your own filters (has description, the description or name field, favorites only) leave the list empty, a panel two rows down, centered, says what removing them would add ("Removing has description: undescribed will add 1 animation") with a **remove** button that clears them.
+- **List lines reset has description (2026-12-15):** when the options or last-stage list opens the editor, has description starts on described (any when nothing is described), whatever you picked earlier. An earlier "undescribed" could leave the cuddle list empty. Your pick is back the next time you open the menus yourself.
+- **Cuddle ignores gender (2026-12-13):** picking cuddle turns the gender match off, since nobody orgasms. A woman and two men now find the 3-person spooning cuddle (it was listed only for two women and a man).
+
+### Mini-game
+- **Options list wait, now 10 s and a setting (2026-12-16):** the choice list gives you **Options list wait (seconds)** (dashboard, Scene HUD, default 10, was a fixed 3) after it opens and after each Num - / Num + press. Then the Num / list before the final stage hides, and the last-stage list starts its highlighted line once nobody is talking, also when you never moved. If you leave it on End scene, the scene ends. The wait starts over after a pause or an open menu.
+- **Num \* starts the line at once (2026-12-16):** on both lists, also right after a move.
+- **Final stage held for the list (2026-12-15):** the scene could end a few seconds after the last-stage list came up (mostly with Global AI off), and the Description Editor turned into a new Scene Creator with another actor. The stage now stays held, and if a scene does end under the editor, the WebUI closes.
+- **Punish hits (2026-12-16):** no upper limit any more (was 10), and the box starts at 5 (was 1). Your last number is still kept.
+- **Aid amount follows the body part (2026-12-16):** with Injury Engine, **Heal up to** opens on the points the selected part needs and changes with the part. A healed part shows 0 and "Nothing to heal here." (it used to ask for 1 more point); a part only sore from its first time shows 1 and says so.
+- **Punish and Aid open on the latest part (2026-12-13):** the body part list starts with the damaged parts, the one hit or healed most recently first, then the parts healed this scene, newest first (a slap heals in about 2 s, so a healed face sits under a damaged pussy). Aid preselects the top part too (it opened on body).
+- **Final stage held while the list is up (2026-12-13):** the scene could end under it when the stage turned, or when a victim scene jumped to its final stage.
+- **HUD after removing an actor (2026-12-13):** their row goes as soon as SexLab finishes the cast change.
+- **NPC minigame actions (2026-12-13):** a new dashboard category.
+  - A master toggle, **Allow NPCs to play the mini-game**, then one toggle each for **NPCs pick strategies** (moved from Mini-game), **Stuck stage punish**, and the Punish, Aid, Deny Orgasm and Allow Orgasm actions.
+  - With strategy picks off, or the master off, every NPC plays Arouse all and the HUD shows no strategy.
+  - **Stuck stage punish** ("Bob punishes Nina by punching Nina, because Nina is not pleasing Bob enough") is now **off** by default. **Stuck stage: punish after** moved next to it.
+- **Keep-talking summary (2026-12-13):** NPC lines ("DoDo focused on mutual pleasure.") only appear while NPCs pick strategies; when they can't, it was never their choice. The player's line now covers every press since the last summary, in present tense, and is left out when they didn't play: "Bob focuses on DoDo's pleasure.", "Bob resists his orgasm, while focusing on DoDo's pleasure.", "Bob holds back everyone's orgasm."
+- **Clean and prepare strategies (2026-12-13):** during a clean everyone is Passive (was Non-sexual), including anyone following a request or order; requests and orders end when a clean begins or ends, and everyone returns to their default after it. During a prepare ("Mary prepares Bob"), Mary focuses on Bob's pleasure and Bob on his own. Cuddles stay Non-sexual.
+- **One strategy line (2026-12-13):** every scene narrates strategies as one line for the whole cast ("Thorald keeps things non-sexual. DoDo keeps things non-sexual."), sent once things settle for a moment, and only when at least one strategy changed since the last line.
+- **Cuddles are non-sexual (2026-12-13):** when nobody in the scene can orgasm any more (a cuddle), every NPC switches to Non-sexual, including anyone following a request or order; requests and orders end. When sex resumes, everyone returns to their default.
+- **Punish / Aid body parts (2026-12-13):** listed with the most recently damaged first, then parts healed this scene, then head to toe (face, lips, throat, arms, body, back, nipples, pussy / cock, ass, legs). Aid opens on the most recently damaged part. Punish opens on the top entry and keeps your pick for the rest of the scene; a new scene starts over at the top.
+- **Requests switch at once (2026-12-13):** an NPC asked, ordered or punished into a strategy switches immediately. Their reply can still refuse, which switches them back. With SkyrimNet's AI turned off, the request simply applies (it had waited for a reply that never came).
+- **Time to read the options (2026-12-13):** the last-stage list ignores Enter, Num 6 and Space for 3 seconds after it comes up and after each Num - / Num + move, so a quick press doesn't pick a line you haven't read.
+- **FOMOD page Multi-orgasm Mini Game:** has the checkboxes Allow multi-orgasm, Allow mini-game and Allow NPCs to play the mini-game, all on by default. The first game load applies only the boxes you unchecked, so your existing dashboard choices stay.
+
 ## [0.37.11](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11) — since [0.37.10](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.10)
 
 ### Scenes

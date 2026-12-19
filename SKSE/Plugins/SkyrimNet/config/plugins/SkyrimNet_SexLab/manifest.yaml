@@ -421,11 +421,22 @@ schema:
     - name: "Start key"
       path: "sexlab.hud.key_start"
       type: "hotkey"
-      description: "Starts the highlighted line of the choice list: the mid-scene options list or the last-stage list. Does nothing (and is hidden on the HUD) while no list is shown. Default Num *."
+      description: "Starts the highlighted line of the choice list at once: the mid-scene options list or the last-stage list. Does nothing (and is hidden on the HUD) while no list is shown. Default Num *."
       min: 1
       max: 255
       required: false
       defaultValue: 106
+      category: "Scene HUD"
+      supportsOverride: false
+
+    - name: "Options list wait (seconds)"
+      path: "sexlab.hud.list_wait_seconds"
+      type: "float"
+      description: "Time to think after the choice list opens and after each up / down press. Then the options list (before the last stage) hides, and the last-stage list starts its highlighted line, whether you moved or not, once no dialogue is waiting. The start key works at once. Paused game and open menus don't count."
+      min: 3
+      max: 60
+      required: false
+      defaultValue: 10
       category: "Scene HUD"
       supportsOverride: false
 
@@ -619,15 +630,6 @@ schema:
       min: 0
       max: 30
       defaultValue: 5
-      category: "Enjoyment"
-
-    - name: "Stuck stage: punish after"
-      path: "sexlab.enjoyment.stage_punish_after"
-      type: "float"
-      description: "When stages follow enjoyment: seconds on one stage before that actor punishes someone in the scene, once per stage. 0 = never. Your own character only does this on auto play."
-      min: 0
-      max: 600
-      defaultValue: 15
       category: "Enjoyment"
 
     - name: "Stuck stage: advance after"
@@ -914,13 +916,6 @@ schema:
       defaultValue: true
       category: "Mini-game"
 
-    - name: "Decision model picks NPC strategies"
-      path: "sexlab.minigame.decision_strategy"
-      type: "bool"
-      description: "SkyrimNet's decision model (e.g. Jev) picks every NPC's strategy when a scene starts, and re-picks an NPC's strategy after each line that NPC speaks in the scene. Needs a decisions provider set up in SkyrimNet; without one, NPCs keep the default strategies below."
-      defaultValue: true
-      category: "Mini-game"
-
     - name: "Decision minimum confidence"
       path: "sexlab.minigame.decision_min_confidence"
       type: "float"
@@ -986,6 +981,64 @@ schema:
         - "Arouse others"
       defaultValue: "Passive"
       category: "Mini-game"
+
+    - name: "Allow NPCs to play the mini-game"
+      path: "sexlab.npc_minigame.enabled"
+      type: "bool"
+      description: "Master switch for everything below. Off: every NPC (and you on auto play) plays Arouse all, the HUD shows no strategy, nobody punishes a stuck stage, and NPCs cannot use the Punish, Aid, Deny Orgasm or Allow Orgasm actions. Your own keys still work. Applies from the next scene."
+      defaultValue: true
+      category: "NPC minigame actions"
+
+    - name: "NPCs pick strategies"
+      path: "sexlab.minigame.decision_strategy"
+      type: "bool"
+      description: "Multi-Orgasm Mini-game: SkyrimNet's decision model (e.g. Jev) picks every NPC's strategy when a scene starts, and re-picks it after each line that NPC speaks; asks, orders and punishments can change it. Needs a decisions provider set up in SkyrimNet; without one, NPCs keep the default strategies (Mini-game). Off: every NPC plays Arouse all, nothing changes it, and the HUD shows no strategy."
+      defaultValue: true
+      category: "NPC minigame actions"
+
+    - name: "Stuck stage punish"
+      path: "sexlab.npc_minigame.stage_punish"
+      type: "bool"
+      description: "When stages follow enjoyment and a stage stays stuck (Stuck stage: punish after), the actor holding it punishes someone in the scene: \"Bob punishes Nina by punching Nina, because Nina is not pleasing Bob enough.\""
+      defaultValue: false
+      category: "NPC minigame actions"
+
+    - name: "Stuck stage: punish after"
+      path: "sexlab.enjoyment.stage_punish_after"
+      type: "float"
+      description: "Stuck stage punish: seconds on one stage before that actor punishes someone in the scene, once per stage. 0 = never. Your own character only does this on auto play."
+      min: 0
+      max: 600
+      defaultValue: 15
+      category: "NPC minigame actions"
+
+    - name: "Punish action"
+      path: "sexlab.npc_minigame.punish_action"
+      type: "bool"
+      description: "NPCs may use the Punish (in scene) LLM action: hurt someone else in the scene (slap, pinch, punch, a weak attack spell, ...), optionally for a reason. Applies from the next scene."
+      defaultValue: true
+      category: "NPC minigame actions"
+
+    - name: "Aid action"
+      path: "sexlab.npc_minigame.aid_action"
+      type: "bool"
+      description: "NPCs may use the Aid LLM action: heal someone in the scene or restore their stamina with a spell or potion they have. Applies from the next scene."
+      defaultValue: true
+      category: "NPC minigame actions"
+
+    - name: "Deny Orgasm action"
+      path: "sexlab.npc_minigame.deny_orgasm_action"
+      type: "bool"
+      description: "NPCs may use the Deny Orgasm LLM action: an aggressor keeps a victim from orgasm. Applies from the next scene."
+      defaultValue: true
+      category: "NPC minigame actions"
+
+    - name: "Allow Orgasm action"
+      path: "sexlab.npc_minigame.allow_orgasm_action"
+      type: "bool"
+      description: "NPCs may use the Allow Orgasm LLM action: an aggressor lets a denied victim orgasm again. Applies from the next scene."
+      defaultValue: true
+      category: "NPC minigame actions"
 
     - name: "Verbose logging"
       path: "sexlab.debug.verbose"

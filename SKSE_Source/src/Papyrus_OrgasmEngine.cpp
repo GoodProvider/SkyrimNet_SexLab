@@ -67,6 +67,10 @@ namespace PapyrusBindings_OrgasmEngine
         bool IsManaged(RE::StaticFunctionTag*, RE::Actor* a) { return OrgasmEngine::IsManaged(a); }
         bool IsMiniGameEnabled(RE::StaticFunctionTag*) { return OrgasmEngine::IsMiniGameEnabled(); }
         bool IsEngineDisabled(RE::StaticFunctionTag*) { return OrgasmEngine::IsEngineDisabled(); }
+        bool NpcActionAllowed(RE::StaticFunctionTag*, RE::BSFixedString key)
+        {
+            return OrgasmEngine::NpcActionAllowed(key.empty() ? std::string_view{} : std::string_view(key.c_str()));
+        }
         void SetRates(RE::StaticFunctionTag*, float passive, float aggressor, float victim)
         {
             OrgasmEngine::SetRates(passive, aggressor, victim);
@@ -369,6 +373,7 @@ namespace PapyrusBindings_OrgasmEngine
         a_vm->RegisterFunction("IsManaged", s, IsManaged, true);
         a_vm->RegisterFunction("IsMiniGameEnabled", s, IsMiniGameEnabled, true);
         a_vm->RegisterFunction("IsEngineDisabled", s, IsEngineDisabled, true);
+        a_vm->RegisterFunction("NpcActionAllowed", s, NpcActionAllowed, true);
         a_vm->RegisterFunction("SetRates", s, SetRates);
         a_vm->RegisterFunction("ReloadConfig", s, ReloadConfig);
 

@@ -55,9 +55,12 @@ namespace Aid
     /// stamina-only spell), the caster lacks the magicka for the next tick, the target is full, an actor is gone, or
     /// a newer channel from the caster replaces it. A potion or points <= 0 is a one-shot Apply. Returns the line for
     /// the caller to narrate once ("" when refused); *injuryEngine and callerNarrates as for Apply (Injury Engine
-    /// narrates on the first tick unless callerNarrates).
+    /// narrates on the first tick unless callerNarrates). injuryMax > 0 (a healing spell with Injury Engine): points are
+    /// torture points on location, injuryMax the target's whole-body max (External_PartPoints "max"); the channel then
+    /// ends on those points or on magicka, not when the target's health is full.
     std::string StartChannel(RE::Actor* caster, RE::Actor* target, RE::FormID form, const std::string& location,
-        float points, bool* injuryEngine = nullptr, bool callerNarrates = false);
+        float points, bool* injuryEngine = nullptr, bool callerNarrates = false,
+        int injuryMax = 0);
 
     struct WeakSpell
     {

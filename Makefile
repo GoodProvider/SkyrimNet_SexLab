@@ -30,6 +30,7 @@ check-pex:
 	python3 ./python_scripts/check_pex_escapes.py Scripts
 	python3 ./python_scripts/check_pex_escapes.py patch_sexlab166/Scripts
 	python3 ./python_scripts/corpse-patch-hashes.py --check
+	python3 ./python_scripts/check_handler_vmad.py SkyrimNet_SexLab_Handler_UDNG.esp SkyrimNet_SexLab_Handler_DOM.esp
 
 # SexLab 1.66 corpse patch: compile, then refresh CorpsePatchHashes.h (a pex embeds its compile time). Rebuild the DLL after.
 corpse-patch:
@@ -64,7 +65,8 @@ release: check-pex
 		handler_udng \
 		handler_dom \
 		patch_sexlab166/Scripts \
-		option_virgin_blood
+		option_virgin_blood \
+		option_minigame
 
 	if exist "$(subst /,\\,core)" rmdir /s /q "$(subst /,\\,core)"		
 	if exist "$(subst /,\\,handler_udng)" rmdir /s /q "$(subst /,\\,handler_udng)"	

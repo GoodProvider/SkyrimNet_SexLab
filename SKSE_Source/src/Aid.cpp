@@ -349,6 +349,8 @@ namespace Aid
             float staminaAmt = 0.0f;  // per tick
             float wait = 0.0f;        // seconds until the next tick
             bool first = true;
+            float healthPerPoint = 0.0f;  // above 0: points / done count Injury Engine torture points, worth this much health
+            float carry = 0.0f;           // healthPerPoint: the fraction of a point left over from the ticks so far
             std::uint64_t gen = 0;    // tells a channel from the one that replaced it
         };
 
@@ -384,6 +386,9 @@ namespace Aid
             cost = spell->CalculateMagickaCost(caster) * interval;
         }
 
+        // Injury Engine: torture wounds hold health down by this share of max health (body.json wound_share, 0.9 in all).
+        constexpr float kWoundShare = 0.9f;
+
         // Game thread. One tick of the channel; false when it is over (reason logged).
         bool AdvanceChannel(RE::FormID casterId, Channel& ch)
         {
@@ -410,7 +415,8 @@ namespace Aid
                 return stop("target reached");
             }
             // Nothing to heal: the first tick still casts (visuals, narration), then the channel ends.
-            const bool full = missing < 0.5f;
+            // Torture points: the part's points decide, not the health.
+            const bool full = ch.healthPerPoint <= 0.0f && missing < 0.5f;
             if (full && !ch.first) {
                 return stop("full");
             }
@@ -420,6 +426,26 @@ namespace Aid
             TickAmounts(spell, c, ch.interval, health, stamina, cost);
             if (cost > 0.0f && casterAv->GetActorValue(RE::ActorValue::kMagicka) < cost) {
                 return stop("out of magicka");
+            }
+            if (ch.healthPerPoint > 0.0f) {
+                // Whole points at the spell's rate (the first tick at least one); the last tick only what is owed.
+                // Injury Engine rounds health down to points: half a point more keeps it at `points`.
+                const float due = ch.carry + health / ch.healthPerPoint;
+                const float points = std::min(std::max(std::floor(due), ch.first ? 1.0f : 0.0f), std::ceil(owed));
+                const float share = due > points + 1.0f ? points / due : 1.0f;
+                ch.carry = std::clamp(due - points, 0.0f, 1.0f);
+                if (cost > 0.0f) {
+                    casterAv->DamageActorValue(RE::ActorValue::kMagicka, cost * share);
+                }
+                Restore(t, 0.0f, stamina * share);
+                if (points > 0.0f) {
+                    InjuryEngine::Heal(c, t, ch.line, (points + 0.5f) * ch.healthPerPoint, ch.part,
+                        ch.first && !ch.callerNarrates);
+                }
+                ch.first = false;
+                ch.done += points;
+                PlaySpellVisuals(c, t, spell, false, ch.interval + kChannelPollSeconds);
+                return ch.done < ch.points - 0.5f || stop("target reached");
             }
             // Last tick: only what is still owed (the other value scaled with it).
             const float counted = ch.stamina ? stamina : health;
@@ -681,7 +707,7 @@ namespace Aid
     }
 
     std::string StartChannel(RE::Actor* caster, RE::Actor* target, RE::FormID form, const std::string& location,
-        float points, bool* injuryEngine, bool callerNarrates)
+        float points, bool* injuryEngine, bool callerNarrates, int injuryMax)
     {
         if (injuryEngine) {
             *injuryEngine = false;
@@ -709,6 +735,13 @@ namespace Aid
         ch.toInjuryEngine = !ch.stamina && InjuryEngine::Installed();
         ch.callerNarrates = callerNarrates;
         ch.points = points;
+        if (ch.toInjuryEngine && injuryMax > 0) {
+            const auto* av = target->AsActorValueOwner();
+            ch.healthPerPoint = av ? kWoundShare * av->GetPermanentActorValue(RE::ActorValue::kHealth) /
+                                         static_cast<float>(injuryMax)
+                                   : 0.0f;
+        }
+        const float health = ch.healthPerPoint > 0.0f ? points * ch.healthPerPoint : points;
         ch.interval = IsConcentration(spell) ? 1.0f : std::max(1.0f, spell->GetChargeTime() + 0.5f);
         if (injuryEngine) {
             *injuryEngine = ch.toInjuryEngine && !callerNarrates;
@@ -726,13 +759,14 @@ namespace Aid
         if (!ch.stamina) {
             // A heal on the part a first time hurt (Aid panel: shown as injured) clears it.
             OrgasmEngine::ClearFirstTime(ch.target, ch.part);
-            SKSE::GetTaskInterface()->AddTask([casterId, targetId = ch.target, points]() {
+            SKSE::GetTaskInterface()->AddTask([casterId, targetId = ch.target, health]() {
                 NotifyAidStart(RE::TESForm::LookupByID<RE::Actor>(casterId), RE::TESForm::LookupByID<RE::Actor>(targetId),
-                    false, points);
+                    false, health);
             });
         }
         webui_log::info("Aid: channel {:#x} -> {:#x} '{}' on '{}' {:.0f} {} every {:.2f}s injuryEngine {}", casterId,
-            ch.target, o.name, location, points, ch.stamina ? "stamina" : "health", ch.interval, ch.toInjuryEngine);
+            ch.target, o.name, location, points,
+            ch.healthPerPoint > 0.0f ? "torture points" : ch.stamina ? "stamina" : "health", ch.interval, ch.toInjuryEngine);
         return ch.line;
     }
 

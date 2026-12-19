@@ -14,8 +14,6 @@ namespace InjuryEngine
     bool Installed();
     /// Injury Engine setting injury_engine.body.include_sexual_parts.
     bool SexualParts();
-    /// Injury Engine setting injury_engine.action.max_strikes (1..20, default 10): the Punish panel's amount limit.
-    int MaxStrikes();
     /// Injury Engine setting injury_engine.action.require_whip (default true). Off: NPCs may torture without gear,
     /// so NPC punishers get the torture spells.
     bool RequireWhip();
@@ -47,4 +45,15 @@ namespace InjuryEngine
     bool PartPoints(RE::Actor* target, std::function<void(std::string)> done);
     /// Turns injury_engine.body.include_sexual_parts on in Injury Engine.
     void EnableSexualParts();
+
+    /// Part history for the Punish / Aid part order (Injury Engine keeps no hit time per part). In memory, any thread.
+    /// Our hits and heals on a named part (pulldown term) are stamped at once; Hud also stamps a hit when a panel open
+    /// sees a part's points rise since the last open (damage from any source).
+    void NoteHit(RE::FormID id, const std::string& term);
+    void NoteHeal(RE::FormID id, const std::string& term);
+    /// The actor's scene ended: heals no longer count as "this scene".
+    void ForgetHeals(RE::FormID id);
+    /// Records points as the part's latest snapshot (a rise stamps a hit) and returns {seconds since the last hit,
+    /// seconds since the last heal this scene}, -1 for none.
+    std::pair<double, double> PartAgo(RE::FormID id, const std::string& term, int points);
 }

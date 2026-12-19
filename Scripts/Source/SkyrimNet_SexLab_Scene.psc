@@ -191,6 +191,8 @@ bool seat_done_for_switch = false
 Actor list_query_orgasm_actor = None
 ; The deadline opened the Description Editor for this list once; the next deadline random-picks (LastStage_Commit).
 bool list_deadline_editor = false
+; LastStage_OnIdle: the last logged reason it waits.
+String list_idle_log = ""
 float clean_left = 0.0
 float clean_tick_at = 0.0
 Actor clean_receiver = None
@@ -215,8 +217,14 @@ bool list_running = false
 float list_left = -1.0
 float list_deadline = 0.0
 String list_anim = ""
+; StageStart's start description: the victim sentence leads it, so GetDescriptionFromTags drops its assault sentence.
+bool desc_no_assault = false
 bool list_holding = false
 bool list_held_timer = false
+; The stage / animation list_held_timer was put on (LastStage_Hold): a stage turn under it (the options list kept as
+; the final jump lands, 2026-12-13) gets a fresh SexLab timer, so Ending_StageStart holds the new stage too.
+int list_hold_stage = 0
+sslBaseAnimation list_hold_anim = None
 bool list_switching = false
 bool list_prepared = false
 ; Options key (2026-11-25): list_options = the list came from Options_Request (an LLM failure falls back to the first
@@ -262,6 +270,11 @@ float orgasm_window_started_at = 0.0
 ; as a DirectNarration (never Optional) and tell the engine once it actually sends.
 bool gate_pending_force = false
 bool gate_pending_notify = false
+; An orgasm jumped the scene to its final stage (Orgasm_ApplyGroup): the final StageStart sends the stage's
+; description as an event first, then the orgasm DN follows at once (2026-12-13).
+bool jump_narrate = false
+; The final stage's event went out: the jump's orgasm stash goes out now (no window, no finish hold).
+bool jump_event_sent = false
 
 String storage_prefix = "skyrimnet_sexlab_scene"
 String storage_obj_key = "skyrimnet_sexlab_scene_actor_position_obj"
@@ -1625,7 +1638,27 @@ Function SetNames()
     DbgEnd("SetNames")
 EndFunction 
 
-String Function GetNames(String key_) 
+; How many positions have key_ == 1 in their position obj ("victim", "assailant").
+int Function CountKey(String key_)
+    if thread == None || !thread.positions
+        return 0
+    endif
+    int n = thread.positions.length
+    if n > position_objs.length
+        n = position_objs.length
+    endif
+    int matched = 0
+    int i = 0
+    while i < n
+        if SNSL_JMap.getInt(position_objs[i], key_, 0) == 1
+            matched += 1
+        endif
+        i += 1
+    endwhile
+    return matched
+EndFunction
+
+String Function GetNames(String key_)
     DbgEnter("GetNames", "key_:"+key_)
     String names = ""
     int matched = 0
@@ -1851,7 +1884,7 @@ EndFunction
 ; orgasm_kinds: what a stash slot holds. The builder (OrgasmMessagesToNarration) groups by kind.
 int Property ORGASM_KIND_NONE = 0 AutoReadOnly    ; empty, or legacy verbatim text
 int Property ORGASM_KIND_ORGASM = 1 AutoReadOnly  ; "<names> is/are orgasming."
-int Property ORGASM_KIND_AGAIN = 2 AutoReadOnly   ; "<names> is orgasming. again." / "are orgasming again."
+int Property ORGASM_KIND_AGAIN = 2 AutoReadOnly   ; "<names> is orgasming again." / "are orgasming again."
 int Property ORGASM_KIND_FORCED = 3 AutoReadOnly  ; "<names> is/are forced to orgasm by <player>."
 int Property ORGASM_KIND_MELT = 4 AutoReadOnly    ; DOM melt: orgasm_messages[i] = text with {n} for the name
 
@@ -1962,6 +1995,12 @@ EndFunction
 ; --------------------------------------------
 String Function GetIntentMessage(int intent_stage = -1) 
     DbgEnter("GetIntentMessage", "intent_stage:"+intent_stage)
+    ; Victim scene: who does what to whom ("Bob finishes raping DoDo.", "Bob forces Mary to clean Bob's cock.").
+    String victim_text = VictimSentence(intent_stage)
+    if victim_text != ""
+        DbgReturn("GetIntentMessage", "victim sentence")
+        return victim_text
+    endif
     String verb = "are"
     if intent_stage == INTENT_STAGE_START 
         verb = "start"
@@ -2397,6 +2436,8 @@ Function Ending_Reset()
     victim_hold_anim = None
     victim_hold_enjoyment = false
     victim_hold_noprimary = false
+    jump_narrate = false
+    jump_event_sent = false
     stage_manual = false
     stage_inputs_registry = ""
     gate_holding = false
@@ -2942,6 +2983,7 @@ Function Victim_Release()
         thread.ResolveTimers()
     endif
     victim_hold_timer = false
+    LastStage_ClaimHold("victim hold released")
 EndFunction
 
 ; Adds the play time since the last poll to the hold and returns it. A step is capped at 2 s (polls run every 1 s), so
@@ -2969,6 +3011,7 @@ Function Victim_Drop(String why)
     victim_holding = false
     victim_hold_timer = false
     Timer_SyncHold()
+    LastStage_ClaimHold("victim hold dropped")
 EndFunction
 
 ; StageStart: drop a hold the stage moved out from under, and hold the second-to-last stage of a victim
@@ -3278,6 +3321,24 @@ Function Ending_ToFinal()
     endif
 EndFunction
 
+; Top of StageStart (1.6x), before the slow bookkeeping: take the final stage's holds at once. Ending_StageStart ran 3 s
+; into a 4 s stage on 2026-12-15. The calls there stay for what this skips (another animation, a victim / gate hold).
+Function Ending_ClaimFinal()
+    if thread == None || IsSexLabPPlus() || thread.Animation == None || thread.LeadIn || pending_animation_change
+        return
+    endif
+    if !ending_hold_pending && !list_holding
+        return
+    endif
+    if victim_holding || gate_holding || thread.Stage < Engine_StageCount()
+        return
+    endif
+    if ending_hold_pending
+        Ending_Hold()
+    endif
+    LastStage_ClaimHold("final stage started")
+EndFunction
+
 Function Ending_StageStart()
     ; A new animation on a stage below its last while the ending is done: a final jump (GoToStage) sent during the
     ; animation change was lost. Re-arm, or Victim_StageStart holds nothing and SexLab's timers end the animation.
@@ -3331,6 +3392,34 @@ Function Ending_StageStart()
         endif
         Trace("Ending_StageStart", "--- stage changed under the ending hold, holding stage:"+thread.Stage)
     endif
+    ; Same for the list hold (2026-12-13: the options list was kept at 15:07:01, before stage 5's StageStart; the new
+    ; stage's timer ended the scene 7 s later with the list still up, Global AI off so no ending hold). 1.6x only: P+
+    ; holds through Timer_SyncHold.
+    if list_held_timer && !IsSexLabPPlus() && !scene_paused && !ending_holding && thread != None && (thread.Stage != list_hold_stage || thread.Animation != list_hold_anim)
+        list_hold_stage = thread.Stage
+        list_hold_anim = thread.Animation
+        thread.UpdateTimer(PAUSE_HOLD_SECONDS)
+        Trace("Ending_StageStart", "--- stage changed under the list hold, holding stage:"+thread.Stage)
+    endif
+    LastStage_ClaimHold("stage start")
+EndFunction
+
+; The list is held but another hold owned the timer when LastStage_Hold ran (2026-12-13 checkpoint-08 test: the
+; victim hold had stage 7, the final jump dropped it, and stage 9's own timer ended the scene under the list). Take
+; the timer once no other hold has it. 1.6x only: P+ holds through Timer_SyncHold.
+Function LastStage_ClaimHold(String why)
+    if !list_holding || list_held_timer || list_phase == 0 || thread == None || IsSexLabPPlus()
+        return
+    endif
+    ; The final stage only: below it a victim / gate hold can start again on the next StageStart.
+    if scene_paused || ending_holding || gate_holding || victim_holding || thread.Animation == None || thread.Stage < Engine_StageCount()
+        return
+    endif
+    thread.UpdateTimer(PAUSE_HOLD_SECONDS)
+    list_held_timer = true
+    list_hold_stage = thread.Stage
+    list_hold_anim = thread.Animation
+    Trace("LastStage_ClaimHold", "--- "+why+": the list takes the stage hold, stage:"+thread.Stage)
 EndFunction
 
 Function Ending_Hold()
@@ -3689,6 +3778,13 @@ Function Orgasm_ApplyGroup(Actor[] actors, int[] forced, bool individual, String
     bool jumped_early = false
     if Ending_WillJump(actors)
         Trace("Orgasm_ApplyGroup", "--- ending jump: final stage before the orgasm effects")
+        ; Set before the jump: the final StageStart may run during the loop below. It sends the final stage's
+        ; description as an event, then this group's orgasm DN (2026-12-13).
+        ; Already on the final stage (a victim aggressor's orgasm there): no StageStart follows.
+        if source != "gate" && !IsFinalStage()
+            jump_narrate = true
+            jump_event_sent = false
+        endif
         Ending_Check(actors)
         jumped_early = true
     endif
@@ -3760,10 +3856,17 @@ Function Orgasm_ApplyGroup(Actor[] actors, int[] forced, bool individual, String
     endif
     ; Final stage: window too, so a near end folds it into the finish DN (OnUpdate). The dialogue hold
     ; (ending_holding) waits on this narration, so it goes out at once there.
-    ; An early ending jump does not fold: the final stage's StageStart may already have run, so the stash
-    ; goes out on its own (window or now) instead of waiting for a stage DN.
+    ; An early ending jump (jump_narrate): the final StageStart sends the stage's description as an event (only
+    ; when it changed), then this stash as the orgasm DN. When that StageStart already ran, the DN goes out now.
     String fold_reason = ""
-    if jumped_early
+    bool jump_now = false
+    if jumped_early && jump_event_sent
+        ; The final StageStart already sent its event before this stash was ready: the DN goes out now.
+        jump_now = true
+    elseif jumped_early && jump_narrate
+        ; The final StageStart sends its event, then takes this stash (StageStart_HoldStash's fold) as the DN.
+        fold_reason = "final stage jump"
+    elseif jumped_early
         fold_reason = ""
     elseif stage_starting
         fold_reason = "stage starting"
@@ -3773,8 +3876,16 @@ Function Orgasm_ApplyGroup(Actor[] actors, int[] forced, bool individual, String
             fold_reason = "stage ending in "+remaining+"s"
         endif
     endif
-    if fold_reason != ""
-        ; The next StageStart sends its scene change and this orgasm as one DN.
+    if jump_now
+        Trace("Orgasm_ApplyGroup", "--- final stage event already sent: orgasm DN now")
+        Actor jump_target = allower
+        if jump_target == None || jump_target == first
+            jump_target = FirstOtherPosition(first)
+        endif
+        NarrateOrgasmStash(first, jump_target)
+    elseif fold_reason != ""
+        ; The next StageStart sends its scene change and this orgasm as one DN (a final stage jump: the change
+        ; as an event, then this orgasm as the DN).
         Trace("Orgasm_ApplyGroup", "--- "+fold_reason+": stash folds into the next stage DN")
         stage_fold_pending = true
         ArmOrgasmWindow()
@@ -3899,9 +4010,16 @@ Function LastStage_Hold()
     endif
     if IsSexLabPPlus()
         Timer_SyncHold()
+    elseif ending_hold_pending || (thread as sslThreadModel).GetState() == "Advancing"
+        ; The stage is turning: GoToStage has set thread.Stage already, but SexLab resets its stage timer only when the
+        ; stage starts, which wipes a hold taken now (2026-12-15: the scene ended under the list). The stage's StageStart
+        ; takes it (Ending_ClaimFinal / LastStage_ClaimHold).
+        Trace("LastStage_Hold", "stage "+thread.Stage+" is turning, its StageStart takes the hold")
     elseif !scene_paused && !list_held_timer && !ending_holding && !gate_holding && !victim_holding
         thread.UpdateTimer(PAUSE_HOLD_SECONDS)
         list_held_timer = true
+        list_hold_stage = thread.Stage
+        list_hold_anim = thread.Animation
     endif
     RegisterForSingleUpdate(1.0)
 EndFunction
@@ -4454,8 +4572,24 @@ Function LastStage_MidToLast()
     Trace("LastStage_MidToLast", "options list kept on the final stage, line:"+list_index+" phase:"+list_phase)
 EndFunction
 
+; SexLab is ending this scene or has ended it: nothing can be switched any more.
+bool Function LastStage_ThreadOver()
+    if thread == None
+        return true
+    endif
+    String s = (thread as sslThreadModel).GetState()
+    return s == "Ending" || s == "Frozen" || s == "Unlocked"
+EndFunction
+
 Function LastStage_Begin()
     if thread == None || thread.Animation == None || back_pending != 0
+        return
+    endif
+    if LastStage_ThreadOver()
+        Trace("LastStage_Begin", "the scene has ended, no list")
+        if list_phase != 0
+            LastStage_Close()
+        endif
         return
     endif
     ; The options list is up for this animation (Ending_EndState / Consider reached the final stage): keep it.
@@ -4957,6 +5091,14 @@ EndFunction
 Function LastStage_Commit(bool from_deadline)
     ; list_switching: the choice is made and the switch can take seconds. The deadline must not end the new animation.
     if list_phase != 2 || list_switching
+        return
+    endif
+    if LastStage_ThreadOver()
+        Trace("LastStage_Commit", "line:"+list_index+" the scene has ended, list closed")
+        if list_ui
+            Debug.Notification("The scene has already ended.")
+        endif
+        LastStage_Close()
         return
     endif
     ; The editor is opening: LastStage_Frozen holds the list only once the overlay shows. 2026-11-15 log: a second
@@ -5481,6 +5623,9 @@ Function Ending_Rearm()
     endif
     ending_hold_pending = false
     ending_jump_retried = false
+    ; A jump still owed its final-stage event: none comes now; the stash's window flushes on its own.
+    jump_narrate = false
+    jump_event_sent = false
     ending_watching = false
     ending_watch_anim = None
     ; The engine's copy too: its end hold (NoteEndReached) and early final roll read the new target.
@@ -6441,6 +6586,15 @@ Function LastStage_OnMove(int choice)
     if list_phase == 2 && list_ui && LastStage_IsLine(choice)
         list_index = choice
     endif
+    ; A new choice gets the editor again when its wait runs out (LastStage_OnIdle).
+    list_deadline_editor = false
+    ; A running deadline never picks within the dashboard's wait of a move.
+    if list_running
+        float soonest = Utility.GetCurrentRealTime() + SkyrimNetApi.GetConfigFloat("Plugin_SkyrimNet_SexLab", "sexlab.hud.list_wait_seconds", 10.0)
+        if list_deadline < soonest
+            list_deadline = soonest
+        endif
+    endif
 EndFunction
 
 Function LastStage_OnSelect(int choice)
@@ -6451,6 +6605,30 @@ Function LastStage_OnSelect(int choice)
         list_index = choice
     endif
     LastStage_Commit(false)
+EndFunction
+
+; The player left the last-stage list alone for sexlab.hud.list_wait_seconds (2026-12-16): start the highlighted line,
+; moved to or not, once no dialogue is waiting or playing (Ending_Poll's test). The HUD asks again every second.
+; The deadline's path: the editor opens once; closed without a pick, the next idle picks on its own.
+Function LastStage_OnIdle(int choice)
+    if list_phase != 2 || !list_ui || list_mid || ending_mid || list_switching || LastStage_Frozen()
+        return
+    endif
+    int queue = SkyrimNetApi.GetSpeechQueueSize()
+    bool narration_idle = SkyrimNet_SexLab_OrgasmEngine.NarrationIdle()
+    if queue != 0 || !narration_idle || orgasm_window_open
+        String wait = "queue:"+queue+" idle:"+narration_idle+" window:"+orgasm_window_open
+        if wait != list_idle_log
+            list_idle_log = wait
+            Trace("LastStage_OnIdle", "waiting for dialogue: "+wait)
+        endif
+        return
+    endif
+    list_idle_log = ""
+    if LastStage_IsLine(choice)
+        list_index = choice
+    endif
+    LastStage_Commit(true)
 EndFunction
 
 Event OnPlayerLoadGame()
@@ -7148,19 +7326,36 @@ Function StageStart_NarrateStart(String desc)
         endif
         info += first_times
     endif
-    if info != ""
-        int info_level = start_level
-        if info_level > 2
-            info_level = 2
-        endif
-        NarrateBelowDirect(info_level, "sexlab start info", info, sender, receiver, force=True)
-    endif
     String blood = SkyrimNet_SexLab_LoversLedger.VirginBloodSentences(thread.Positions, AnimHasTag("Vaginal"), AnimHasTag("Anal"))
     if blood != ""
         if desc != ""
             desc += " "
         endif
         desc += blood
+    endif
+    if info != ""
+        ; Folded into the start text, read as plain fact (2026-12-13: as an event with actors it read
+        ; "Bob (to DoDo): [sexlab start info] ..."). Over the narration budget: an event with no actors.
+        int prefix_len = 0
+        if initiator != None
+            prefix_len = StringUtil.GetLength(initiator.GetDisplayName()) + 12
+        endif
+        int stash_len = 0
+        if !hold_stash
+            stash_len = StringUtil.GetLength(orgasm_narration)
+        endif
+        if prefix_len + StringUtil.GetLength(desc) + 1 + StringUtil.GetLength(info) + stash_len <= NarrationMaxChars()
+            if desc != ""
+                desc += " "
+            endif
+            desc += info
+        else
+            int info_level = start_level
+            if info_level > 2
+                info_level = 2
+            endif
+            NarrateBelowDirect(info_level, "sexlab start info", info, None, None, force=True)
+        endif
     endif
     if hold_stash
         NarrateBelowDirect(start_level, "sexlab update", desc, sender, receiver)
@@ -7206,6 +7401,7 @@ Function StageStart()
     ; stash is taken below.
     stage_starting = true
     stage_started_at = Utility.GetCurrentRealTime()
+    Ending_ClaimFinal()
     ; Start narration first: the bookkeeping below can take a minute on a busy Papyrus VM, and later
     ; StageStarts racing this one must not see Setup and narrate the start again.
     bool started_now = false
@@ -7240,8 +7436,20 @@ Function StageStart()
             intent = INTENT_DEFAULT
             Engine_PushIntent()
         endif
+        ; Victim scene: who does what to whom first ("Bob initiates: Bob rapes DoDo. DoDo lays on back ...",
+        ; "Bob forces Mary to clean Bob's cock. ..."). A clean with no victim keeps its own start sentence. The victim
+        ; sentence replaces the tag description's "Bob is sexually assaulting DoDo." (2026-12-13).
+        String victim_start = VictimSentence(INTENT_STAGE_START)
+        desc_no_assault = victim_start != ""
         String start_desc = GetDescription()
-        if clean_active && Clean_StartSentence() != ""
+        desc_no_assault = false
+        if victim_start != ""
+            if start_desc != ""
+                start_desc = victim_start+" "+start_desc
+            else
+                start_desc = victim_start
+            endif
+        elseif clean_active && Clean_StartSentence() != ""
             start_desc = Clean_StartSentence()
         endif
         StageStart_NarrateStart(start_desc)
@@ -7330,7 +7538,13 @@ Function StageStart()
         if pending_animation_change && desc != ""
             ; Animation switched (any route): narrate old animation's stage -> new animation's stage.
             ; No anidata transition lookup: those are per-animation stage pairs.
-            if animation_change_by != ""
+            ; Victim scene: every assailant forces it (2026-12-13): "Bob forces DoDo to cuddle, Bob moves behind ...",
+            ; "Bob and Mary rape Tom, ...".
+            String forced = VictimSentence(INTENT_STAGE_START)
+            if forced != ""
+                narration = SentenceJoin(forced, desc)
+                animation_change_style_from = ""
+            elseif animation_change_by != ""
                 narration = animation_change_by+" "+style+" changes to "+desc
                 animation_change_style_from = ""
             else
@@ -7360,7 +7574,16 @@ Function StageStart()
         ; Clean: the switch narrates only "Mary cleans Bob's cock with her mouth."; its later stages narrate no change.
         if clean_pending || clean_active
             if !clean_narrated && Clean_Sentence() != ""
-                narration = Clean_Sentence()
+                ; Victim scene: "Bob and Mary force DoDo to clean Bob's cock." (MouthSentence, every assailant).
+                String forced_clean = ""
+                if num_victims > 0
+                    forced_clean = MouthSentence(INTENT_STAGE_START)
+                endif
+                if forced_clean != ""
+                    narration = forced_clean
+                else
+                    narration = Clean_Sentence()
+                endif
                 change_scene = true
                 clean_narrated = true
             else
@@ -7373,17 +7596,34 @@ Function StageStart()
         if change_scene
             change_sentence = SentenceEnd(narration)
         endif
+        ; An orgasm jumped here (Orgasm_ApplyGroup): the final stage's description goes out as an event, then
+        ; the orgasm as its own DN, never folded into one (2026-12-13).
+        bool jump_stage = jump_narrate && IsFinalStage()
         hold_stash = StageStart_HoldStash()
         if !hold_stash
             ; The change has budget priority over the recovering / not-orgasming parts.
             int reserve = 0
-            if change_sentence != ""
+            if change_sentence != "" && !jump_stage
                 reserve = StringUtil.GetLength(change_sentence) + 1
             endif
             orgasm_narration = StageStart_TakeStash(reserve)
         endif
         int stage_level = NarrationLevel("sexlab.narration.stage_level")
-        if hold_stash
+        if jump_stage
+            ; Only a changed description is an event (2026-12-13 checkpoint-05); unchanged: the orgasm DN alone,
+            ; still at once (jump_event_sent).
+            jump_narrate = false
+            Trace("StageStart", "--- final stage jump: stage event:"+(change_sentence != "")+", then the orgasm DN (stash taken:"+(orgasm_narration != "")+" held:"+hold_stash+")")
+            if change_sentence != ""
+                NarrateBelowDirect(stage_level, "change", change_sentence, sender, receiver, True)
+            endif
+            jump_event_sent = true
+            if hold_stash && orgasm_window_open
+                ; The stash waits in the window: flush it right after this event, not after the delay / finish hold.
+                stage_fold_pending = false
+                RegisterForSingleUpdate(0.1)
+            endif
+        elseif hold_stash
             if change_scene
                 NarrateBelowDirect(stage_level, "change", narration, sender, receiver, True)
             endif
@@ -7446,6 +7686,7 @@ Function StageStart()
             orgasm_dn_at = Utility.GetCurrentRealTime()
         endif
         SendOrgasmOverflow(sender, receiver)
+        jump_event_sent = false
     endif
     ; Only advance description_last when desc is a real new description; unchanged
     ; path sets desc="" and must not wipe the prior value (would skip later Scene changes to).
@@ -7531,6 +7772,8 @@ Function AnimationEnd(Actor speaker=None, String stop_style="")
     ending_watching = false
     ending_watch_anim = None
     list_counted = false
+    ; The Description Editor is open for a list line (read before LastStage_Close clears it): it closes with the scene.
+    bool list_editor_open = list_editor_line >= 0
     LastStage_Close()
     AlignActors()
     PushThread()
@@ -7699,7 +7942,13 @@ Function AnimationEnd(Actor speaker=None, String stop_style="")
     endif
 
     ; Scene view showing this scene's Description Editor -> Scene Creator (the target is no longer in a scene).
-    WebUI_RerouteForFocus(false)
+    if list_editor_open && SkyrimNet_SexLab_WebUI.WebUI_IsOverlayVisible()
+        ; Not the Scene Creator: it would start over with whoever the player looks at (2026-12-15).
+        Trace("AnimationEnd", "the editor was open for a list line: closing the WebUI")
+        SkyrimNet_SexLab_WebUI.WebUI_CloseOverlay()
+    else
+        WebUI_RerouteForFocus(false)
+    endif
 
     Release()
     DbgEnd("AnimationEnd")
@@ -7714,6 +7963,14 @@ EndFunction
 ; when a clean or prepare is playing, or the playing animation was one (its list opened, then the scene stopped).
 ; "" otherwise.
 String Function MouthEndSentence()
+    return MouthSentence(INTENT_STAGE_END)
+EndFunction
+
+; A clean / prepare playing (clean_active, or the playing animation's entry): its sentence for intent_stage, "" when
+; none. In a victim scene a victim giver is forced: "Bob forces Mary to clean Bob's cock." / "Bob is forcing Mary to
+; clean …" / "Bob finishes forcing Mary to clean …" (assailant_names, CountKey for the verb). Otherwise
+; "Mary cleans Bob's cock." / "Mary is cleaning …" / "Mary finishes cleaning Bob's cock."
+String Function MouthSentence(int intent_stage)
     Actor g = None
     Actor r = None
     String part = ""
@@ -7739,11 +7996,94 @@ String Function MouthEndSentence()
     if part == ""
         part = "body"
     endif
-    String verb = "cleaning"
+    String verb = "clean"
     if kind == "prepare"
-        verb = "preparing"
+        verb = "prepare"
     endif
-    return GetDisplayName(g)+" finishes "+verb+" "+GetDisplayName(r)+"'s "+part+"."
+    String object = GetDisplayName(r)+"'s "+part
+    if num_victims > 0 && assailant_names != "" && thread != None && thread.IsVictim(g)
+        return VictimVerb(intent_stage, assailant_names, CountKey("assailant") == 1, " forcing", " forces", " force", "", \
+            GetDisplayName(g)+" to "+verb+" "+object)
+    endif
+    return VictimVerb(intent_stage, GetDisplayName(g), true, " "+verb+"ing", " "+verb+"s", " "+verb, "", object)
+EndFunction
+
+; "<lead without its final .>, <desc>": "Bob forces DoDo to cuddle, Bob moves behind DoDo ...". desc "": lead.
+String Function SentenceJoin(String lead, String desc)
+    if desc == ""
+        return lead
+    endif
+    int n = StringUtil.GetLength(lead)
+    if n > 0 && StringUtil.Substring(lead, n - 1, 1) == "."
+        lead = StringUtil.Substring(lead, 0, n - 1)
+    endif
+    return lead+", "+desc
+EndFunction
+
+; "<subject> <verb> <rest>." by intent_stage, one: singular subject. Start: "Bob [adverb] rapes DoDo." Ongoing: "Bob is
+; [adverb] raping DoDo." / "Bob and Mary are …". End: "Bob finishes raping DoDo." / "Bob and Mary finish …".
+; gerund / singular / plural start with a space (" rapes"): Papyrus pools strings case-insensitively, and a bare
+; "rape" literal came back as another script's "Rape" (2026-12-13: "Bob and Thorald Rape DoDo."); " rape" is its own
+; entry.
+String Function VictimVerb(int intent_stage, String subject, bool one, String gerund, String singular, String plural, String adverb, String rest)
+    String s = subject
+    if intent_stage == INTENT_STAGE_END
+        if one
+            s += " finishes"
+        else
+            s += " finish"
+        endif
+        return s+gerund+" "+rest+"."
+    endif
+    if intent_stage == INTENT_STAGE_START
+        if adverb != ""
+            s += " "+adverb
+        endif
+        if one
+            s += singular
+        else
+            s += plural
+        endif
+        return s+" "+rest+"."
+    endif
+    if one
+        s += " is"
+    else
+        s += " are"
+    endif
+    if adverb != ""
+        s += " "+adverb
+    endif
+    return s+gerund+" "+rest+"."
+EndFunction
+
+; Victim scene (num_victims > 0) text for intent_stage, by the intent. Clean / prepare: MouthSentence. Cuddling is
+; forced: "Bob forces DoDo to cuddle." Kissing, comforting, showing affection keep their verb: "Bob kisses DoDo."
+; Every other (sexual) intent: "Bob rapes DoDo." / "Bob and Mary rape DoDo." / "Bob rapes Mary and DoDo.",
+; "Bob is raping DoDo.", "Bob finishes raping DoDo.". "" when not a victim scene or a name list is empty.
+String Function VictimSentence(int intent_stage)
+    if num_victims < 1 || assailant_names == "" || victim_names == ""
+        return ""
+    endif
+    String mouth = MouthSentence(intent_stage)
+    if mouth != ""
+        return mouth
+    endif
+    bool one = CountKey("assailant") == 1
+    String adverb = ""
+    if intent_stage != INTENT_STAGE_END
+        adverb = GetSpeedAdverb()
+    endif
+    if intent == "cuddling"
+        return VictimVerb(intent_stage, assailant_names, one, " forcing", " forces", " force", "", victim_names+" to cuddle")
+    elseif intent == "kissing"
+        return VictimVerb(intent_stage, assailant_names, one, " kissing", " kisses", " kiss", adverb, victim_names)
+    elseif intent == "comforting"
+        return VictimVerb(intent_stage, assailant_names, one, " comforting", " comforts", " comfort", adverb, victim_names)
+    elseif intent == "showing affection"
+        return VictimVerb(intent_stage, assailant_names, one, " showing affection to", " shows affection to", " show affection to", adverb, victim_names)
+    endif
+    return VictimVerb(intent_stage, assailant_names, one, " raping", " rapes", " rape", adverb, victim_names)
 EndFunction
 
 ; Captures the orgasm message sent just before the last stage 
@@ -8064,7 +8404,7 @@ String Function OrgasmMessagesToNarration(int reserve = 0)
     must += NamesClause(forced_names, forced_n, "is forced to orgasm by "+player_name+".", "are forced to orgasm by "+player_name+".")
     must += melts
     must += NamesClause(orgasm_names, orgasm_n, "is orgasming.", "are orgasming.")
-    must += NamesClause(again_names, again_n, "is orgasming. again.", "are orgasming again.")
+    must += NamesClause(again_names, again_n, "is orgasming again.", "are orgasming again.")
     must += legacy
     if orgasm_happened && thread.Animation != None && AnimHasTag("tentacles")
         must += "The tentacles is orgasming and flooding cum both inside and outside. "
@@ -8265,6 +8605,7 @@ bool Function NarrateOrgasmStash(Actor source, Actor target, bool force_direct =
     endif
     SendOrgasmOverflow(source, target)
     orgasm_narrating = false
+    jump_event_sent = false
     return true
 EndFunction
 
@@ -8282,7 +8623,8 @@ EndFunction
 ; Final stage ending within the window's cap (2x orgasm_delay from its start): keep the stash for
 ; AnimationEnd, which folds it into the finish DN. Past the cap the next OnUpdate flushes.
 bool Function OrgasmWindow_HoldForFinish()
-    if !orgasm_window_open || ending_holding || gate_holding || !IsFinalStage() || orgasm_window_started_at <= 0.0
+    ; jump_event_sent: the final stage's event went out; the jump's orgasm DN follows it at once.
+    if !orgasm_window_open || ending_holding || gate_holding || jump_event_sent || !IsFinalStage() || orgasm_window_started_at <= 0.0
         return false
     endif
     float remaining = SkyrimNet_SexLab_OrgasmEngine.FinalStageRemaining(sid)
@@ -8800,7 +9142,7 @@ String Function GetDescriptionFromTags()
 
     String buffer
 
-    If AnimTag(anim, "aggressive") && dom_name != ""
+    If AnimTag(anim, "aggressive") && dom_name != "" && !desc_no_assault
         buffer = dom_name + " is sexually assaulting " + sub_name + ". "
     Else
         buffer = ""
@@ -10532,6 +10874,9 @@ Function ApplyWebUICommit(int obj)
                 Trace("ApplyWebUICommit", "ChangeActors (SexLab restarts at stage 1) stage:"+thread.Stage)
                 thread.ChangeActors(next)
                 WaitForActorChangeRefresh()
+                ; The engine (and the HUD rows it feeds) drops a removed actor now: the next StageStart's
+                ; Engine_BeginScene came 48 s later on a busy VM (2026-12-13: Thorald stayed in the HUD).
+                Engine_BeginScene()
             endif
         endif
     endif

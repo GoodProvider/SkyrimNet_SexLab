@@ -1339,10 +1339,13 @@ void InitWebUI()
                     const auto subject = j.value("subject", static_cast<RE::FormID>(0));
                     const std::string location = j.value("location", std::string{});
                     const float points = j.value("points", 0.0f);
-                    webui_log::info("onAidResult subject={:#x} target={:#x} option={:#x} location='{}' points={:.0f}",
-                        subject, target, option, location, points);
+                    // Above 0: points are Injury Engine torture points, this is the target's whole-body max.
+                    const int injuryMax = j.value("injuryMax", 0);
+                    webui_log::info(
+                        "onAidResult subject={:#x} target={:#x} option={:#x} location='{}' points={:.0f} injuryMax={}",
+                        subject, target, option, location, points, injuryMax);
                     // Inventory and spell lists are read on the game thread.
-                    SKSE::GetTaskInterface()->AddTask([subject, target, option, location, points]() {
+                    SKSE::GetTaskInterface()->AddTask([subject, target, option, location, points, injuryMax]() {
                         auto* caster = subject ? RE::TESForm::LookupByID<RE::Actor>(subject)
                                                : static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton());
                         auto* actor = RE::TESForm::LookupByID<RE::Actor>(target);
@@ -1351,7 +1354,8 @@ void InitWebUI()
                             return;
                         }
                         // The player's own act: Injury Engine heals silently; speech queue purged, DirectNarration.
-                        const std::string line = Aid::StartChannel(caster, actor, option, location, points, nullptr, true);
+                        const std::string line =
+                            Aid::StartChannel(caster, actor, option, location, points, nullptr, true, injuryMax);
                         OrgasmEngine::NarratePlayer(line, caster, actor);
                     });
                 } catch (...) {

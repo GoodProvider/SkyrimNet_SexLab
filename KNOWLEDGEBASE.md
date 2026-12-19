@@ -1,5 +1,26 @@
 # Knowledgebase
 
+## Choice list wait, Aid's extra point, Punish limit (2026-12-16, built, untested in game)
+
+- **Wait:** `sexlab.hud.list_wait_seconds` is the time to think after the list opens and after each up / down press, then the line starts (last-stage list) or the list hides (mid-scene). The last-stage list used to wait forever unless the player moved, and it ignored Num \* for 3 s after a move, so a press looked like it did nothing until the line started by itself. Decision: an untouched list acts too, but never over waiting dialogue. With Global AI off that means End scene.
+- **No editor loop:** the idle uses the deadline path (`LastStage_Commit(true)`): the editor opens once, and closed without a pick the next idle picks on its own. A move allows the editor again.
+- **Aid "1 more point":** the points box had a minimum of 1, also on a healed part; Injury Engine healed 0 (`External_Heal … points:0`). A first time also marks the part red until a heal clears it.
+- **Punish limit of 10:** read from Injury Engine's `injury_engine.action.max_strikes`, which its manifest no longer has; an old saved value still applied. Don't read another mod's setting without checking that its manifest still has it.
+
+## Cuddle line opened the editor on an empty list: session filter pick (2026-12-15, built, untested in game)
+
+- **Symptom:** the last-stage list's cuddle line opened the Description Editor with no animations. Log: `HandleAnimDbQuery … has_description=2 results=0`, 5 without it.
+- **Cause:** the player's earlier has description pick (undescribed) stays for the session, and a player's pick turns the soft fallback to any off.
+- **Fix:** `deApplyListPreset` starts each list open on described with the fallback on (`SC.listDesc`). It runs again on every rebind, so it resets once per open only.
+- **Not a bug:** an NPC leaving Non-sexual during a cuddle after dialogue ("appears to be resisting giving Bob pleasure") is roleplay (user decision, 2026-12-15).
+
+## Scene ended under the last-stage list: hold taken while the stage was turning (2026-12-15, built, untested in game)
+
+- **Symptom:** Global AI off, victim scene. The list came up at the final jump, the scene ended about 5 s later as cuddle opened the Description Editor, and the editor became a Scene Creator with another actor.
+- **Cause:** SexLab 1.6x `GoToStage` sets `Stage` at once, but `PlayStageAnimations` sets `StageTimer` only when the stage starts. `LastStage_Hold` ran in between: its `UpdateTimer` was wiped, and the recorded stage already equaled the new one, so the "stage changed under the hold" check did nothing.
+- **Fix:** never take a timer hold while the stage is turning (`ending_hold_pending` or state `Advancing`). The stage's `StageStart` takes it, at its top (`Ending_ClaimFinal`): `Engine_BeginScene` alone took 3 s of a 4 s stage.
+- `UpdateTimer` adds to the timer, so a hold must be applied once and released once.
+
 ## Stall check ended a continue after an orgasm; stages rushed by presses (2026-12-12, built, untested in game)
 
 Record: [checkpoints/2026-12-12-test-feedback-handoff/checkpoint-02.md](checkpoints/2026-12-12-test-feedback-handoff/checkpoint-02.md).
@@ -1442,6 +1463,7 @@ Always **ignore** files matching `z-*.*` (e.g. `z-plan.md`). Local scratch / not
 - **One source of truth:** optional-handler files that the game reads at runtime live under `SKSE/Plugins/SkyrimNet_SexLab/` in the repo (Actor `options/`, `bondage/group-devices.json`, etc.). Do not keep a second copy under `optional/handler_udng/`.
 - **Split at release:** `make release` copies `SKSE` into `core`, then **moves** those files into `handler_udng/` (same Data-relative paths) so Nexus FOMOD can install them only with the handler ESP. Dev/MO2 overlay uses the repo tree as-is.
 - **Setting-only FOMOD options:** FOMOD **First vaginal or anal sex causes soreness and bleeding** installs marker `option_virgin_blood/SKSE/Plugins/SkyrimNet_SexLab/fomod/virgin_blood.txt` (kept out of the repo SKSE tree so the dev overlay doesn't trigger it). `MCM.VirginBlood_FomodApply` (in `Setup`) `PatchConfig`s `sexlab.narration.virgin_blood` true once, then writes `fomod/virgin_blood_applied.txt` (global, not per save) so a player who turns it off is not overridden.
+- **FOMOD page Multi-orgasm Mini Game:** `option_minigame/page/...` (`requiredInstallFiles`) always installs `fomod/minigame_page.txt`; each checked box adds `minigame_multi.txt` / `minigame_play.txt` / `minigame_npc.txt`. `MCM.MiniGame_FomodApply` (Setup, before `ApplyPluginConfig`) compares the boxes with `fomod/minigame_applied.txt` (three 0/1 digits; none yet = `111`, the dashboard defaults) and `PatchConfig`s only what changed: `sexlab.enjoyment.mode` (Mini-game only with multi and play both on) and `sexlab.npc_minigame.enabled`. Clicking through with the defaults never overrides an upgrading user's dashboard.
 
 ## ControlPanel actor focus + active TargetMenu (2026-08-07)
 
@@ -2195,6 +2217,12 @@ In a victim scene that stages by enjoyment, the primary's orgasm does not finish
 **Cause:** Papyrus strings are pooled and case-insensitive, so `ce_acts[i] = "vaginal"` can come back as `"Vaginal"` in `_chain_intents`. The WebUI compares act words case-sensitively (`SC_DIRECTED_ACTS.includes`, `SC_INTENT_PAPYRUS[act]`), so the stamp got no directed key and no intent text.
 **Fix:** `scStampsFromChainIntents` lowercases `_act`. Any act / part / keyword string read back from Papyrus must be lowercased before a case-sensitive JS compare.
 
+## Narrated verb capitalized: "Bob and Thorald Rape DoDo." (2026-12-13, built, untested in game)
+
+**Symptom:** the victim start sentence of a scene with two assailants read "Bob and Thorald the Whiterun Guard Rape DoDo." (one assailant: "rapes", fine).
+**Cause:** the same case-insensitive string pool: the literal `"rape"` in `VictimSentence` is pooled with another script's `Rape` (a tag or a label), and the pool keeps the casing it saw first. Text going to narration has no lowercase step after it.
+**Fix:** `VictimVerb` takes its verb words with a leading space (`" rape"`), a string nobody else pools, and joins them without adding one. A bare one-word literal that also exists as a tag, keyword or label (rape, kiss, clean, vaginal, …) can come back capitalized: in narration text, keep it inside a longer literal.
+
 ## Array compared to None broke every intent lookup (2026-11-18, built, untested in game)
 
 **Symptom:** intent stamps vanished. `AnimIntent_Apply` was never logged, a Scene Creator scene's intent read "", and C on a repeat entry left `intent:` empty. Papyrus.0.log: `Cannot cast from None to String[]` at `AnimIntent_Find` / `AnimIntent_Ensure` / `AnimIntent_FromChainJson` / `ChainEntryToIntent` / `ChainIntentsStateArray`, every scene since 2026-11-16.
@@ -2217,3 +2245,9 @@ In a victim scene that stages by enjoyment, the primary's orgasm does not finish
 ## OStim ports re-save SLAL HKX (2026-11-29)
 
 OStim ports (Billyy, Leito, Anubs, Nibbles) play the SLAL HKX: one OStim scene per SLAL stage (`<stem>_<stage>_<actor>.hkx`). The actors are reordered: Billyy 3p puts the female last, SLAL puts her first. Most ports re-save each file, inserting a few bytes near the header that shift every offset, so md5 works for the Billyy ports but fails for Anubs, Leito and Nibbles. About 97% of the zero-delimited chunks still match, against about 20% (packfile boilerplate) for unrelated files. `tools/ostimnet_to_anidata.py` matches on that ([docs/developers/ostimnet-anidata.md](docs/developers/ostimnet-anidata.md)). The Billyy AllnOne port renames scenes (`BillyyExt_B_B_<SLAL id>_<stage>`, `BillyyExt_B_Billyy_*`), so OStimNet keys (`Billyy<id>-<stage>`) reach it by name. Pronoun-based actor ordering agrees with the hash only about 35% of the time ("A lies on his back with B over him"), so don't use it.
+
+## Hand-built handler ESPs: VMAD wstrings have no NUL (2026-12-13)
+
+`SkyrimNet_SexLab_Handler_UDNG.esp` is generated by `python_scripts/rebuild_handler_udng_esp.py`, not by Spriggit or the CK. In 0.37.10 and 0.37.11 its VMAD string lengths counted a trailing NUL: the quest script was `1e 00` + name + `00`, and the alias script was `21 00` for a 32-character name, so the length swallowed the status byte. The engine then read status `01`, property count 1792, and garbage property names. Formatting the "property … cannot be initialized" warning with such a name overflowed `sprintf_s` and fail-fasted the game (0xC0000409, no CrashLogger log) on a save load or on `coc` from the main menu. Whether it crashed depended on memory layout.
+
+**Rule:** a VMAD wstring is a uint16 length plus the bytes, with **no** terminator. EDID, FULL and ALID are zstrings (with a NUL). Hand-built plugins must pass `verify_vmad` (`python_scripts/check_handler_vmad.py`). `make check-pex`, and therefore `make release`, runs it on both handler ESPs.

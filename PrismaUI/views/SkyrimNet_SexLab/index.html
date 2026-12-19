@@ -1607,11 +1607,13 @@
             min-height: 0;
         }
 
-        #sc-positions-table .col-idx,
-        #sc-positions-table .col-move,
         /* Animation list: the row that plays as a clean (clean word on). */
         .clean-badge { display: inline-block; margin-right: 4px; padding: 0 4px; border-radius: 3px;
             border: 1px solid var(--accent); color: var(--accent); font-size: 0.85em; line-height: 1.3; }
+
+        #sc-positions-table .col-remove,
+        #sc-positions-table .col-idx,
+        #sc-positions-table .col-move,
         #sc-positions-table .col-name,
         #sc-positions-table .col-dressed,
         #sc-positions-table .col-o,
@@ -1622,6 +1624,7 @@
         #tm-positions-table .col-dressed,
         #tm-positions-table .col-o,
         #tm-positions-table .col-v,
+        #de-actors-table .col-remove,
         #de-actors-table .col-orgasm,
         #de-actors-table .col-idx,
         #de-actors-table .col-move,
@@ -1642,6 +1645,39 @@
 
         #de-actors-table .orgasm_button {
             padding: 1px 6px;
+        }
+
+        /* Empty animation list (scEmptyHintRowsHtml): two spacer rows, then a centered "Removing <filters> will add N
+           animations [remove]" panel; not a selectable row. */
+        .anim-table tr.empty-hint-spacer td,
+        .anim-table tr.empty-hint-row td {
+            border: none;
+            background: transparent;
+            cursor: default;
+        }
+
+        .anim-table tr.empty-hint-row td {
+            text-align: center;
+        }
+
+        .anim-table .empty-hint {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border: 1px solid var(--border, #555);
+            border-radius: 4px;
+        }
+
+        .anim-table .remove_button {
+            padding: 1px 8px;
+        }
+
+        /* Actor tables' first column (Scene Creator, Description Editor): removes that actor. */
+        #sc-positions-table .minus_button,
+        #de-actors-table .minus_button {
+            padding: 1px 8px;
+            font-weight: bold;
         }
 
         #sc-positions-table .pos-move,
@@ -2552,6 +2588,7 @@
                 </div>
                 <div class="sc-positions-scroll">
                     <table class="data-table" id="sc-positions-table"><thead><tr>
+                        <th class="col-remove"></th>
                         <th class="col-idx">#</th>
                         <th class="col-move"></th>
                         <th class="col-name">name</th>
@@ -2637,7 +2674,7 @@
                 </div>
                 <div id="de-actors-table-wrap" style="display:none">
                     <div id="de-actors-scroll"><table class="data-table" id="de-actors-table"><thead><tr>
-                        <th class="col-orgasm"></th><th class="col-idx">#</th><th class="col-move"></th><th class="col-name">name</th>
+                        <th class="col-remove"></th><th class="col-orgasm"></th><th class="col-idx">#</th><th class="col-move"></th><th class="col-name">name</th>
                         <th class="col-dressed">dressed</th><th class="col-o">O</th><th class="col-deny" title="orgasm denied (live scene)">deny</th><th class="col-v">V</th><th class="col-mods">modifiers</th>
                     </tr></thead><tbody></tbody></table></div>
                     <div class="de-name-hint">Clicking a name adds it to the description</div>
@@ -2978,7 +3015,6 @@
         <textarea id="punish-part-text" class="part-custom-text" style="display:none" placeholder="inner thigh" oninput="punishUpdate()"></textarea>
         <div id="punish-amount-row" class="aid-note" style="display:none">
             Hits <input type="number" id="punish-amount" class="aid-points" min="1" step="1" oninput="punishUpdate()">
-            <span id="punish-amount-range"></span>
             <span class="torture-meter" id="punish-torture" style="display:none"><span class="torture-track"><span class="torture-fill"></span></span><span class="torture-points"></span></span>
         </div>
         <div id="punish-part-confirm" class="injuryengine-confirm" style="display:none"></div>
@@ -3011,7 +3047,7 @@
         <textarea id="aid-part-text" class="part-custom-text" style="display:none" placeholder="inner thigh" oninput="aidUpdate()"></textarea>
         <div id="aid-part-confirm" class="injuryengine-confirm" style="display:none"></div>
         <div id="aid-points-row" class="aid-note" style="display:none">
-            <span id="aid-points-input">Heal up to <input type="number" id="aid-points" class="aid-points" min="1" step="1" oninput="aidPointsTyped()"> points</span>
+            <span id="aid-points-input">Heal up to <input type="number" id="aid-points" class="aid-points" min="0" step="1" oninput="aidPointsTyped()"> points</span>
             <span class="torture-meter" id="aid-torture" style="display:none"><span class="torture-track"><span class="torture-fill"></span></span><span class="torture-points"></span></span>
         </div>
         <div id="aid-note" class="aid-note"></div>
@@ -9749,7 +9785,7 @@
 
         // ── Ask / Order / Punish (HUD punish key) ───────────────────
         // C++ Hud OnPunish: {actors: [{id, name, female, isPlayer, spells, requests: [{key, text}], reasons: [string],
-        // currentReason}], defaultPunisher, injuryengine, injuryengineSexual, injuryengineMaxStrikes}. Each actor (Punish and Aid) may also
+        // currentReason}], defaultPunisher, injuryengine, injuryengineSexual}. Each actor (Punish and Aid) may also
         // carry injury: {total, max, parts: {<pulldown term>: {points, max}}} (Injury Engine torture points). Reply onPunishResult:
         //   ask / order: {verb, subject, object, request (a request key) | text (free phrase after "to")}
         //   punish:      {verb, subject, object, method, location, reason ("" for no reason), amount (hits), order (a request key, "" for none)}
@@ -9768,17 +9804,19 @@
         const PUNISH_NO_REASON = 'no reason';
         // Punish and Aid narrate where on the target; 'body' keeps the unlocated wording. With Injury Engine
         // installed the part is also where the whip damage / heal lands ('body' and custom text: a random part).
-        // Head to legs (the order ties keep in sortPartsByDamage).
-        const BODY_PARTS = ['body', 'face', 'lips', 'throat', 'nipples', 'back', 'left arm', 'right arm', 'pussy', 'cock', 'ass',
+        // Head to legs (sortParts' body order, 2026-12-13); cock sits with pussy (an actor shows one of them).
+        const BODY_PARTS = ['face', 'lips', 'throat', 'left arm', 'right arm', 'body', 'back', 'nipples', 'pussy', 'cock', 'ass',
             'left leg', 'right leg', 'custom'];
         // Injury Engine's "include sexual body parts" setting: shown darker while off; picking one asks to turn it on.
         const SEXUAL_PARTS = new Set(['lips', 'nipples', 'pussy', 'cock', 'penis', 'ass']);
-        // From the Hud payload (injuryengine, injuryengineSexual, injuryengineMaxStrikes).
-        let INJURYENGINE = { installed: false, sexual: false, maxStrikes: 1 };
+        // From the Hud payload (injuryengine, injuryengineSexual).
+        let INJURYENGINE = { installed: false, sexual: false };
         let PUNISH = { actors: [], subject: 0, object: 0, verb: 'ask', request: '', method: PUNISH_PRESETS[0][0],
-            part: BODY_PARTS[0], reason: '' };
+            part: 'body', reason: '' };
         // The values the panel last closed with (punishRemember); null until the first close this session.
         let PUNISH_LAST = null;
+        const PUNISH_DEFAULT_HITS = 5;
+        const PUNISH_HITS_INT_MAX = 2147483647;  // C++ reads a 32-bit int; no other upper limit
         let PUNISH_CFG = null;      // the last openPunishPanel cfg (reopenPunishPanel)
 
         // Parts for an actor ({female}): pussy only for women, cock only for men; unknown sex keeps both.
@@ -9792,15 +9830,16 @@
         }
 
         // A body-part pulldown into hostId for actor; custom shows textId. onPick(part) on change.
-        // current: the part to show (undefined on open: 'body', custom text cleared; one the actor lacks: 'body').
-        // partList: the parts to offer instead of bodyPartsFor(actor) (Aid potions).
-        // Listed by damage (sortPartsByDamage), or head to legs with byPlace (Punish: sortPartsByPlace); damaged parts
-        // red, hovering one shows its damage bar to the right.
-        function renderPartPulldown(hostId, textId, onPick, actor, current, partList, byPlace) {
+        // current: the part to show (undefined on open: the list's first entry, custom text cleared; one the actor
+        // lacks: the first entry too). partList: the parts to offer instead of bodyPartsFor(actor) (Aid potions).
+        // Listed by sortParts (damaged, newest event first; healed this scene, newest first; head to legs); damaged parts red, hovering one shows
+        // its damage bar to the right. The first entry (2026-12-13): the first part not dimmed and not custom.
+        function renderPartPulldown(hostId, textId, onPick, actor, current, partList) {
             const host = document.getElementById(hostId);
             const offered = partList || bodyPartsFor(actor);
-            const parts = byPlace ? sortPartsByPlace(offered) : sortPartsByDamage(actor, offered);
-            const shown = parts.includes(current) ? current : parts[0];
+            const parts = sortParts(actor, offered);
+            const first = parts.find(p => p !== 'custom' && !partDimmed(p)) || parts[0];
+            const shown = parts.includes(current) ? current : first;
             const confirmId = hostId + '-confirm';
             host.innerHTML = '';
             host.appendChild(createPulldown(parts, shown, (v) => {
@@ -9808,8 +9847,8 @@
                 if (partDimmed(v)) {
                     injuryEngineConfirm(confirmId, () => {
                         onPick(v);
-                        renderPartPulldown(hostId, textId, onPick, actor, v, partList, byPlace);
-                    }, () => renderPartPulldown(hostId, textId, onPick, actor, shown, partList, byPlace));
+                        renderPartPulldown(hostId, textId, onPick, actor, v, partList);
+                    }, () => renderPartPulldown(hostId, textId, onPick, actor, shown, partList));
                     return;
                 }
                 onPick(v);
@@ -9847,25 +9886,43 @@
             return d ? d.points + (d.first ? 1 : 0) : 0;
         }
 
-        // drink / body first, then injured parts (points, or a first time) from most to least injured (a first time
-        // counts one point), ties head to legs (BODY_PARTS), then the uninjured head to legs, custom last.
-        function sortPartsByDamage(actor, parts) {
-            const top = parts.filter(p => p === 'drink' || p === 'body');
-            const rest = parts.filter(p => p !== 'drink' && p !== 'body' && p !== 'custom');
-            const where = (p) => { const i = BODY_PARTS.indexOf(p === 'penis' ? 'cock' : p); return i < 0 ? BODY_PARTS.length : i; };
-            const byPlace = (a, b) => where(a) - where(b);
-            const damaged = rest.filter(p => partDamaged(actor, p))
-                .sort((a, b) => (partDamageRank(actor, b) - partDamageRank(actor, a)) || byPlace(a, b));
-            const undamaged = rest.filter(p => !partDamaged(actor, p)).sort(byPlace);
-            return top.concat(damaged, undamaged, parts.filter(p => p === 'custom'));
+        // Seconds since the part's last hit / heal this scene (Hud: injury.parts[term].hitAgo / healAgo), -1 for none.
+        function partAgo(actor, part, key) {
+            const inj = injuryFor(actor, part);
+            const v = inj ? Number(inj[key]) : -1;
+            return Number.isFinite(v) && v >= 0 ? v : -1;
         }
 
-        // drink / body first, then face to legs (BODY_PARTS), custom last: the Punish panel's fixed order.
-        function sortPartsByPlace(parts) {
-            const top = parts.filter(p => p === 'drink' || p === 'body');
+        // Seconds since the part's last hit or heal this scene, whichever is newer; -1 for neither.
+        function partLastEventAgo(actor, part) {
+            const h = partAgo(actor, part, 'hitAgo');
+            const r = partAgo(actor, part, 'healAgo');
+            if (h < 0) return r;
+            if (r < 0) return h;
+            return Math.min(h, r);
+        }
+
+        // The Punish and Aid order (2026-12-13, checkpoint-08 test): drink first; damaged parts, the most recent hit / heal
+        // first, then those with no event time by damage (a first time counts one point); then undamaged parts hit or
+        // healed this scene, newest first (a slap heals in ~2 s: a healed face sits under a damaged pussy); then the
+        // rest head to legs (BODY_PARTS, body included); custom last.
+        function sortParts(actor, parts) {
             const where = (p) => { const i = BODY_PARTS.indexOf(p === 'penis' ? 'cock' : p); return i < 0 ? BODY_PARTS.length : i; };
-            const rest = parts.filter(p => p !== 'drink' && p !== 'body' && p !== 'custom').sort((a, b) => where(a) - where(b));
-            return top.concat(rest, parts.filter(p => p === 'custom'));
+            const byPlace = (a, b) => where(a) - where(b);
+            const byDamage = (a, b) => partDamageRank(actor, b) - partDamageRank(actor, a);
+            const byRecent = (a, b) => {
+                const ea = partLastEventAgo(actor, a);
+                const eb = partLastEventAgo(actor, b);
+                if (ea >= 0 && eb >= 0) return ea - eb;
+                return ea >= 0 ? -1 : (eb >= 0 ? 1 : 0);
+            };
+            const rest = parts.filter(p => p !== 'drink' && p !== 'custom');
+            const damaged = rest.filter(p => partDamaged(actor, p))
+                .sort((a, b) => byRecent(a, b) || byDamage(a, b) || byPlace(a, b));
+            const healed = rest.filter(p => !partDamaged(actor, p) && partLastEventAgo(actor, p) >= 0)
+                .sort((a, b) => byRecent(a, b) || byPlace(a, b));
+            const others = rest.filter(p => !partDamaged(actor, p) && partLastEventAgo(actor, p) < 0).sort(byPlace);
+            return parts.filter(p => p === 'drink').concat(damaged, healed, others, parts.filter(p => p === 'custom'));
         }
 
         // The hovered damaged part's bar (percent of its max) and points / "first time", right of the option.
@@ -9944,7 +10001,8 @@
             const inj = actor && actor.injury;
             if (!inj) return null;
             const p = inj.parts && inj.parts[part];
-            if (p) return { points: p.points || 0, max: p.max || 0 };
+            if (p) return { points: p.points || 0, max: p.max || 0,
+                hitAgo: p.hitAgo == null ? -1 : p.hitAgo, healAgo: p.healAgo == null ? -1 : p.healAgo };
             if (part === 'body' || part === 'custom') return { points: inj.total || 0, max: inj.max || 0 };
             return null;
         }
@@ -10153,7 +10211,7 @@
             renderPartPulldown('punish-part', 'punish-part-text', (v) => {
                 PUNISH.part = v;
                 punishUpdate();
-            }, punishObject(), current, undefined, true);
+            }, punishObject(), current);
         }
 
         // Shows the ask / order or the punish half of the sentence and enables the accept button.
@@ -10191,17 +10249,18 @@
             return !punishIsAsk() && INJURYENGINE.installed;
         }
 
-        // The typed hit count, 0 when not a whole number from 1 to Injury Engine's max strikes.
+        // The typed hit count, 0 when not a whole number from 1 up (no upper limit, 2026-12-16).
         function punishAmount() {
             const v = Number(document.getElementById('punish-amount').value);
-            return Number.isInteger(v) && v >= 1 && v <= INJURYENGINE.maxStrikes ? v : 0;
+            return Number.isInteger(v) && v >= 1 && v <= PUNISH_HITS_INT_MAX ? v : 0;
         }
 
         // Keeps the panel's values for the next open (the text fields too; an invalid hit count keeps the last one).
         function punishRemember() {
-            PUNISH_LAST = { subject: PUNISH.subject, object: PUNISH.object, verb: PUNISH.verb, request: PUNISH.request,
+            PUNISH_LAST = { scene: PUNISH_CFG ? PUNISH_CFG.sceneGeneration : undefined,
+                subject: PUNISH.subject, object: PUNISH.object, verb: PUNISH.verb, request: PUNISH.request,
                 order: PUNISH.order, method: PUNISH.method, part: PUNISH.part, reason: PUNISH.reason, reasonCustom: !!PUNISH.reasonCustom,
-                amount: punishAmount() || (PUNISH_LAST && PUNISH_LAST.amount) || 1,
+                amount: punishAmount() || (PUNISH_LAST && PUNISH_LAST.amount) || PUNISH_DEFAULT_HITS,
                 requestText: document.getElementById('punish-request-text').value,
                 methodText: document.getElementById('punish-custom-text').value,
                 partText: document.getElementById('punish-part-text').value };
@@ -10213,13 +10272,15 @@
             PUNISH_CFG = cfg;
             const actors = (cfg && cfg.actors) || [];
             const first = actors[0] || {};
-            INJURYENGINE = { installed: !!(cfg && cfg.injuryengine), sexual: !!(cfg && cfg.injuryengineSexual),
-                maxStrikes: Math.max(1, (cfg && cfg.injuryengineMaxStrikes) || 1) };
+            INJURYENGINE = { installed: !!(cfg && cfg.injuryengine), sexual: !!(cfg && cfg.injuryengineSexual) };
             const last = PUNISH_LAST || {};
             const subject = actors.some(a => a.id === last.subject) ? last.subject
                 : (cfg && cfg.defaultPunisher) || first.id || 0;
-            // A sexual part remembered from before Injury Engine's setting was turned off: back to body.
-            const part = last.part && !partDimmed(last.part) ? last.part : BODY_PARTS[0];
+            // The remembered part only within the same scene (Hud sceneGeneration: a new scene or cast change resets
+            // it, 2026-12-13); a sexual part remembered from before Injury Engine's setting was turned off is dropped
+            // too. Undefined: renderPartPulldown opens on the list's first entry.
+            const sameScene = cfg && last.scene !== undefined && last.scene === cfg.sceneGeneration;
+            const part = sameScene && last.part && !partDimmed(last.part) ? last.part : undefined;
             PUNISH = { actors, subject, object: last.object || 0, verb: last.verb || 'ask', request: last.request || '',
                 order: last.order || '', method: last.method || PUNISH_PRESETS[0][0], part, reason: last.reason || '',
                 reasonCustom: !!last.reasonCustom };
@@ -10251,9 +10312,7 @@
             document.getElementById('punish-custom-text').value = last.methodText || '';
             document.getElementById('punish-request-text').value = last.requestText || '';
             document.getElementById('punish-part-text').value = last.partText || '';
-            document.getElementById('punish-amount').max = INJURYENGINE.maxStrikes;
-            document.getElementById('punish-amount').value = Math.min(last.amount || 1, INJURYENGINE.maxStrikes);
-            document.getElementById('punish-amount-range').textContent = `(1 to ${INJURYENGINE.maxStrikes})`;
+            document.getElementById('punish-amount').value = last.amount || PUNISH_DEFAULT_HITS;
             punishRenderPart(PUNISH.part);
             punishRenderReason();
             // Same solo layout as the gating dialogue: only this panel shows.
@@ -10314,7 +10373,7 @@
         }
 
         // ── Aid panel (HUD aid key): the player's healing / stamina spells and potions on a scene actor ──
-        let AID = { actors: [], options: [], subject: 0, actor: 0, option: -1, part: BODY_PARTS[0] };
+        let AID = { actors: [], options: [], subject: 0, actor: 0, option: -1, part: 'body' };
         // The values the panel last closed with (aidRemember); null until the first close this session.
         let AID_LAST = null;
         // A stamina-only potion: drink or one of these parts. Other potions: drink and the body parts.
@@ -10335,19 +10394,14 @@
             return `${o.name} (${o.cost} magicka)`;
         }
 
-        // The actor's most injured part in the list's order (sortPartsByDamage: torture points, a Lover's Ledger first
-        // time counting as injured); sexual parts while Injury Engine has them off are skipped. 'body' when nothing is
-        // damaged.
-        function aidMostDamagedPart(actor) {
-            const best = sortPartsByDamage(actor, bodyPartsFor(actor))
-                .find(p => p !== 'body' && p !== 'custom' && !partDimmed(p) && partDamaged(actor, p));
-            return best || 'body';
-        }
-
-        // The part to start on: a potion drinks, a spell goes to the most damaged part.
+        // The part to start on: a potion drinks; a spell starts on the list's first entry, as Punish does (2026-12-13):
+        // sortParts' first part that is not custom and not dimmed (the most recent damaged part, else healed, else head to legs).
         function aidDefaultPart() {
             const o = AID.options[AID.option];
-            return o && o.potion ? 'drink' : aidMostDamagedPart(AID.actors[AID.actor]);
+            if (o && o.potion) return 'drink';
+            const actor = AID.actors[AID.actor];
+            const parts = sortParts(actor, aidPartsFor(actor, o));
+            return parts.find(p => p !== 'drink' && p !== 'custom' && !partDimmed(p)) || 'body';
         }
 
         function aidRenderPart(current) {
@@ -10358,8 +10412,10 @@
             AID.part = parts.includes(shown) ? shown : parts[0];
             renderPartPulldown('aid-part', 'aid-part-text', (v) => {
                 AID.part = v;
+                aidDefaultPoints();
                 aidUpdate();
             }, actor, shown, parts);
+            aidDefaultPoints();
         }
 
         // The subject's own spells / potions fill the option pulldown. Selected: preferId when the subject still has
@@ -10399,7 +10455,22 @@
             }));
         }
 
-        // Points to heal: the target's missing health (a stamina-only spell: one cast), unless the player typed one.
+        // {points, max} when the points box counts Injury Engine's torture points (a healing spell, the target has
+        // Injury Engine data): the selected part's points (as its bar; body / custom: the whole body) and the whole
+        // body's max, which tells C++ how much health a point is. null: the box counts health (or stamina).
+        function aidInjury() {
+            const o = AID.options[AID.option];
+            const a = AID.actors[AID.actor];
+            if (!o || o.potion || !o.health || !a || !a.injury || !(a.injury.max > 0)) return null;
+            const inj = injuryFor(a, AID.part);
+            const d = partDamage(a, AID.part);
+            return { points: inj ? inj.points : 0, max: a.injury.max, first: !!d && d.first };
+        }
+
+        // Points to heal: what the selected part needs (aidInjury; 0 for an unhurt part, 1 for one only sore from its
+        // first time, 2026-12-16), else at least 1: without Injury Engine the target's
+        // missing health, a stamina-only spell one cast. Set on open and on every part / actor / spell change; a typed
+        // value stays until then.
         // The row also holds the torture bar: shown for a potion too (input hidden) when Injury Engine sent points.
         function aidDefaultPoints() {
             const o = AID.options[AID.option];
@@ -10407,13 +10478,17 @@
             const a = AID.actors[AID.actor];
             document.getElementById('aid-points-row').style.display = spell || (a && a.injury) ? 'block' : 'none';
             document.getElementById('aid-points-input').style.display = spell ? '' : 'none';
-            if (!o || o.potion || AID.pointsTyped) return;
-            const v =o.health ? Math.max(1, (a && a.missingHealth) || 0) : Math.max(1, o.perCast || 1);
-            document.getElementById('aid-points').value = v;
+            if (!o || o.potion) return;
+            const inj = aidInjury();
+            if (inj) {
+                document.getElementById('aid-points').value = inj.points > 0 ? Math.ceil(inj.points) : inj.first ? 1 : 0;
+                return;
+            }
+            const need = o.health ? (a && a.missingHealth) : o.perCast;
+            document.getElementById('aid-points').value = Math.max(1, Math.ceil(need || 0));
         }
 
         function aidPointsTyped() {
-            AID.pointsTyped = true;
             aidUpdate();
         }
 
@@ -10432,7 +10507,16 @@
             document.getElementById('aid-poss').textContent = drink ? ' to' : "'s";
             renderTortureMeter('aid-torture', AID.actors[AID.actor], AID.part);
             const what = o ? [o.health ? 'health' : '', o.stamina ? 'stamina' : ''].filter(Boolean).join(' and ') : '';
-            document.getElementById('aid-note').textContent = !o
+            const inj = aidInjury();
+            const unhurt = !!inj && inj.points <= 0 && !inj.first;
+            const sore = !!inj && inj.points <= 0 && inj.first;
+            document.getElementById('aid-note').textContent = unhurt && aidPoints() <= 0
+                ? 'Nothing to heal here.'
+                : (sore ? 'Sore from the first time; 1 point heals it. ' : '') + aidNoteText(o, what);
+        }
+
+        function aidNoteText(o, what) {
+            return !o
                 ? (AID.options.length ? 'Not enough magicka for any of your spells.' : 'No healing or stamina spell or potion.')
                 : (o.potion ? 'Potion' : 'Spell') + ', restores ' + what + (o.potion ? '.' : ' at its normal rate until the points are healed or magicka runs out.');
         }
@@ -10443,8 +10527,7 @@
             const a = AID.actors[AID.actor];
             const o = AID.options[AID.option];
             AID_LAST = { subject: s ? s.id : 0, actor: a ? a.id : 0, option: o ? o.id : 0,
-                partText: document.getElementById('aid-part-text').value,
-                pointsTyped: !!AID.pointsTyped, points: aidPoints() };
+                partText: document.getElementById('aid-part-text').value };
         }
 
         // Opens on the last values where still offered (actor in the scene, option carried and affordable);
@@ -10452,7 +10535,7 @@
         function openAidPanel(cfg) {
             const last = AID_LAST || {};
             AID = { actors: (cfg && cfg.actors) || [], options: [], subject: 0, actor: 0, option: -1,
-                part: BODY_PARTS[0], pointsTyped: false };
+                part: 'body' };
             INJURYENGINE = { installed: !!(cfg && cfg.injuryengine), sexual: !!(cfg && cfg.injuryengineSexual) };
             document.getElementById('aid-part-confirm').style.display = 'none';
             document.getElementById('aid-part-text').value = last.partText || '';
@@ -10475,10 +10558,6 @@
                 aidRenderPart(AID.part);
                 aidUpdate();
             }));
-            if (last.pointsTyped && last.points > 0) {
-                AID.pointsTyped = true;
-                document.getElementById('aid-points').value = last.points;
-            }
             aidRenderOptions(last.option);
             aidRenderActor();
             aidRenderPart(undefined);
@@ -10516,9 +10595,10 @@
             if (!o || !a || document.getElementById('aid-accept').classList.contains('de-disabled')) return;
             const s = AID.actors[AID.subject];
             const location = partLocation(AID.part, 'aid-part-text');
+            const inj = aidInjury();
             aidRemember();
             aidSend({ subject: s ? s.id : 0, target: a.id, option: o.id, location: location === 'penis' ? 'cock' : location,
-                points: o.potion ? 0 : aidPoints() });
+                points: o.potion ? 0 : aidPoints(), injuryMax: inj ? inj.max : 0 });
         }
 
         function aidCancel() {
@@ -10739,7 +10819,8 @@
                 if (state._style != null) this.style = state._style || 'normally';
                 if (state._initiator_form_id != null) this.initiatorFormId = formIdU32(state._initiator_form_id) || 0;
                 if (state._method != null) this.method = state._method || '';
-                if (state._positions) this.positions = sceneInfoClone(state._positions);
+                // A cast edit not yet committed (DE added / removed actors) keeps its positions over a live push.
+                if (state._positions && !this.pendingActorChange) this.positions = sceneInfoClone(state._positions);
                 if (this.mode === 'creator' && Array.isArray(state._positions) && state._positions.length) {
                     this.ownedFormIds = state._positions
                         .map(p => formIdU32(p && (p._form_id != null ? p._form_id : p.formId)))
@@ -10976,7 +11057,8 @@
             SC.filterChain = [];
             SC.filterAuto = true;
             SC.filterByOnce = '';
-            SC.hasDescription = 'any';
+            SC.hasDescription = scHasDescriptionDefault();
+            SC.listDesc = '';
             SC.favoritesOnly = false;
             SC.synonyms = SC_SYNONYM_DEFAULT;
             SC.sceneSetting = '';
@@ -11052,6 +11134,7 @@
             info.pendingCreate = false;
             info.pendingReorder = false;
             info.pendingActorChange = false;
+            info.removed = [];
             info.reseedDefaults = false;
             info.narrateStyle = false;
             info.origActiveRegistry = null;
@@ -11344,6 +11427,13 @@
         const SC_SYNONYM_DEFAULT = 'broad';
         const SC_SYNONYM_OPTIONS = ['broad', 'strict', 'none'];
 
+        // Animation Selection "has description" (2026-12-13): opens on described; the user's own pick stays for the
+        // session. The default is soft: a query it leaves empty falls back to any (scHasDescriptionSoftFallback).
+        let scHasDescriptionUser = '';
+        function scHasDescriptionDefault() {
+            return scHasDescriptionUser || 'described';
+        }
+
         let SC = {
             creator_sid: 0,
             scene_sid: -1,
@@ -11387,7 +11477,10 @@
             filterChain: [],
             filterAuto: true,
             filterByOnce: '',
-            hasDescription: 'any',
+            hasDescription: 'described',
+            // Opened from a last-stage list line (deApplyListPreset): 'default' = reset to described for this open,
+            // 'picked' = the user changed it since. '' = not from a list line.
+            listDesc: '',
             // Animation table "sort:" pulldown (SC_SORT_OPTIONS), shared by the SC and DE tables.
             animSort: SC_SORT_DEFAULT,
             favoritesOnly: false,
@@ -11676,9 +11769,156 @@
         document.addEventListener('click', () => { if (scGenderPanelHost) scCloseGenderPanel(); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && scGenderPanelHost) scCloseGenderPanel(); });
 
+        // The default described (not the user's pick) found nothing: any for this list, shown in the pulldown.
+        // true: re-query.
+        function scHasDescriptionSoftFallback(anims) {
+            if (anims.length || SC.hasDescription !== 'described') return false;
+            // A list line's reset is a default too, whatever the session pick.
+            if (SC.listDesc ? SC.listDesc !== 'default' : scHasDescriptionUser) return false;
+            SC.hasDescription = 'any';
+            scRenderHasDescriptionPulldown();
+            return true;
+        }
+
+        // ── Empty list hint (2026-12-13) ──────────────────────────────
+        // A query that ends with no matches: probe what removing the player's own filters would add, in the default
+        // removal order (cumulative), and show "Removing <filters> will add N animations [remove]" two rows down the
+        // animation list, centered. These are the filters that stop the automatic downgrade chain (gender -> none, tag
+        // relax); once removed, that chain runs as usual.
+        // EMPTY_HINT[list]: null (none), {pending: true}, {keys, labels, count} or {keys: [], count: 0} (nothing helps).
+        const EMPTY_HINT = { sc: null, de: null };
+        let emptyHintQueryId = 0;
+        let emptyHintProbe = null;   // {id, list, steps, k}
+
+        // The active player filters, in removal order: [key, label].
+        function scEmptyHintSteps() {
+            const steps = [];
+            if ((SC.hasDescription || 'any') !== 'any') steps.push(['hasDescription', `has description: ${SC.hasDescription}`]);
+            if (SC.descFilter) steps.push(['descFilter', `${SC.descColumn || 'description'} "${SC.descFilter}"`]);
+            if (SC.animNameFilter) steps.push(['animNameFilter', `name "${SC.animNameFilter}"`]);
+            if (SC.favoritesOnly) steps.push(['favoritesOnly', 'favorites only']);
+            return steps;
+        }
+
+        // Runs fn with the filters in keys cleared, then restores them.
+        function scWithoutFilters(keys, fn) {
+            const saved = { hasDescription: SC.hasDescription, descFilter: SC.descFilter,
+                animNameFilter: SC.animNameFilter, favoritesOnly: SC.favoritesOnly };
+            if (keys.includes('hasDescription')) SC.hasDescription = 'any';
+            if (keys.includes('descFilter')) SC.descFilter = '';
+            if (keys.includes('animNameFilter')) SC.animNameFilter = '';
+            if (keys.includes('favoritesOnly')) SC.favoritesOnly = false;
+            try {
+                return fn();
+            } finally {
+                Object.assign(SC, saved);
+            }
+        }
+
+        // A list's final result: no matches starts the probe; matches drop the hint (and a probe still running for it).
+        function scNoteEmptyHint(list, matches) {
+            if (emptyHintProbe && emptyHintProbe.list === list) emptyHintProbe = null;
+            if (matches > 0) EMPTY_HINT[list] = null;
+            else scStartEmptyHint(list);
+        }
+
+        // list: 'sc' | 'de'. Called when that list's final result has no filter matches.
+        function scStartEmptyHint(list) {
+            const steps = scEmptyHintSteps();
+            if (!steps.length || typeof window.onAnimDbQuery !== 'function') {
+                EMPTY_HINT[list] = { keys: [], labels: [], count: 0 };
+                return;
+            }
+            EMPTY_HINT[list] = { pending: true };
+            emptyHintProbe = { id: 0, list, steps, k: 1 };
+            scSendEmptyHintProbe();
+        }
+
+        function scSendEmptyHintProbe() {
+            const p = emptyHintProbe;
+            if (!p) return;
+            p.id = ++emptyHintQueryId;
+            const keys = p.steps.slice(0, p.k).map(s => s[0]);
+            const filter = scWithoutFilters(keys, () => scBuildFilter());
+            window.onAnimDbQuery(JSON.stringify({ _request_id: 'h' + p.id, _type: 'anims', _filter: filter, _n: 125 }));
+        }
+
+        // animDbQueryResult 'h…': one probe step's result.
+        function scOnEmptyHintResult(payload, rid) {
+            const p = emptyHintProbe;
+            if (!p || rid !== 'h' + p.id) return;
+            const keys = p.steps.slice(0, p.k).map(s => s[0]);
+            const raw = (payload._anims || []).filter(a => !a._pinned);
+            const n = scWithoutFilters(keys, () => scFilterAnimsByHasDescription(raw)).length;
+            if (n === 0 && p.k < p.steps.length) {
+                p.k += 1;
+                scSendEmptyHintProbe();
+                return;
+            }
+            emptyHintProbe = null;
+            EMPTY_HINT[p.list] = n > 0
+                ? { keys, labels: p.steps.slice(0, p.k).map(s => s[1]), count: n }
+                : { keys: [], labels: [], count: 0 };
+            if (p.list === 'sc') scRenderAnimList();
+            else deRenderAnimList();
+        }
+
+        // The hint's rows for list (two spacer rows, then the centered panel); '' when there is no hint.
+        function scEmptyHintRowsHtml(list) {
+            const h = EMPTY_HINT[list];
+            if (!h || h.pending) return '';
+            const spacer = '<tr class="empty-hint-spacer"><td colspan="99">&nbsp;</td></tr>';
+            const text = h.count > 0
+                ? `Removing ${escapeHtml(h.labels.join(', '))} will add ${h.count} animation${h.count === 1 ? '' : 's'} ` +
+                  `<button type="button" class="remove_button" onclick="scApplyEmptyHint('${list}', event)">remove</button>`
+                : 'No animations match this cast.';
+            return spacer + spacer + `<tr class="empty-hint-row"><td colspan="99"><div class="empty-hint">${text}</div></td></tr>`;
+        }
+
+        // remove_button: clear the hint's filters and query again.
+        function scApplyEmptyHint(list, ev) {
+            if (ev) ev.stopPropagation();
+            const h = EMPTY_HINT[list];
+            if (!h || !h.keys || !h.keys.length) return;
+            const keys = h.keys;
+            EMPTY_HINT.sc = null;
+            EMPTY_HINT.de = null;
+            if (keys.includes('hasDescription')) {
+                SC.hasDescription = 'any';
+                scHasDescriptionUser = '';
+                if (SC.listDesc) SC.listDesc = 'picked';
+                scRenderHasDescriptionPulldown();
+            }
+            if (keys.includes('descFilter')) scOnDescFilterInputClear();
+            if (keys.includes('animNameFilter')) {
+                SC.animNameFilter = '';
+                scSyncNameFilterInputs();
+            }
+            if (keys.includes('favoritesOnly')) {
+                SC.favoritesOnly = false;
+                scRenderFavoritesToggle();
+            }
+            scRefreshTags();
+            if (list === 'de') deRefreshFilterAnims();
+            else scRefreshAnims();
+        }
+
+        // The description filter cleared without its debounced re-query (the caller queries).
+        function scOnDescFilterInputClear() {
+            SC.descFilter = '';
+            if (SC.descFilterTimer) clearTimeout(SC.descFilterTimer);
+            SC.descFilterTimer = 0;
+            for (const id of ['sc-desc-filter', 'de-desc-filter']) {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            }
+        }
+
         function scRenderHasDescriptionPulldown() {
-            if (!SC.hasDescription) SC.hasDescription = 'any';
+            if (!SC.hasDescription) SC.hasDescription = scHasDescriptionDefault();
             const onPick = v => {
+                scHasDescriptionUser = v;
+                if (SC.listDesc) SC.listDesc = 'picked';
                 if (v === SC.hasDescription) return;
                 SC.hasDescription = v;
                 scRefreshAnims();
@@ -12792,6 +13032,24 @@
                 const uuid = scPosUuid(p);
                 const formId = Number((p._form_id != null ? p._form_id : p.formId) || 0);
 
+                // − (2026-12-13): takes the actor out of the cast, as a click on the name does.
+                const tdRemove = document.createElement('td');
+                tdRemove.className = 'col-remove';
+                const minus = document.createElement('div');
+                minus.className = 'action-btn minus_button';
+                minus.title = 'remove from scene';
+                minus.textContent = '−';
+                minus.onmousedown = (e) => e.preventDefault();
+                // On a live scene the cast change goes through the Description Editor's flow (a pick or SexLab's
+                // choice for the smaller cast, then ChangeActors on commit).
+                minus.onclick = (e) => {
+                    e.stopPropagation();
+                    const live = SC.mode === 'active' ? deStopLiveInfo() : null;
+                    if (live && selectedSceneInfo() === live) deRemoveActor(i);
+                    else scUnselectPos(i);
+                };
+                tdRemove.appendChild(minus);
+
                 const tdIdx = document.createElement('td');
                 tdIdx.className = 'col-idx';
                 tdIdx.textContent = String(i);
@@ -12854,6 +13112,7 @@
                 }
                 tdMods.appendChild(list);
 
+                tr.appendChild(tdRemove);
                 tr.appendChild(tdIdx);
                 tr.appendChild(tdMove);
                 tr.appendChild(tdName);
@@ -12893,6 +13152,7 @@
                 tdName.textContent = a.name;
                 tdName.onclick = (e) => { e.stopPropagation(); scToggleInclude(a.uuid, a.formId); };
 
+                tr.appendChild(emptyTd('col-remove'));
                 tr.appendChild(tdIdx);
                 tr.appendChild(emptyTd('col-move'));
                 tr.appendChild(tdName);
@@ -12921,6 +13181,7 @@
                 lock.onclick = (e) => { e.stopPropagation(); scConfirmUnlock(a); };
                 tdName.appendChild(lock);
 
+                tr.appendChild(emptyTd('col-remove'));
                 tr.appendChild(emptyTd('col-idx'));
                 tr.appendChild(emptyTd('col-move'));
                 tr.appendChild(tdName);
@@ -13400,6 +13661,13 @@
             scRenderIntentPulldown();
         }
 
+        // Gender match grey with no fallback chain (cuddle: no orgasm, so no sex organ to match).
+        function scCuddleGenderOff() {
+            SC.filterBy = 'none';
+            SC.filterChain = [];
+            scRenderGenderButton();
+        }
+
         // A pick sets the filter words: sexual / vaginal white; kissing white with sexual red; cuddle white with sexual
         // and SC_CUDDLE_SUPPRESS red; oral to X:
         // oral white, X's orgasm white, the rest red; anal to X: anal white; clean / prepare: the clean's words
@@ -13453,6 +13721,9 @@
                     scRenderGenderButton();
                 }
                 scApplyOrgasmMatrix();
+                // Cuddle (2026-12-13): nobody orgasms, so gender match (the orgasming sex organs) is off; an F M M
+                // cast found no cuddle with it on (the one 3-actor cuddle is F F M).
+                if (o.act === 'cuddle') scCuddleGenderOff();
             }
             scCleanStore();
             scRenderIntentPulldown();
@@ -13474,6 +13745,26 @@
         // The current pick as a stamp for a new entry of reg.
         function scNewStamp(reg) {
             return scChainStampOf(scIntentOption(scIntentCurrent()), reg);
+        }
+
+        // After a prepare row joins (2026-12-13), the next row's intent is the sex it prepared for: a prepared pussy,
+        // vaginal to its owner; a prepared cock, vaginal to the preparer when they have a pussy (F/M), else anal to
+        // the preparer (M/M). null when that option is not offered for this cast.
+        function scIntentAfterPrepare(stamp) {
+            if (!stamp || stamp.act !== 'prepare' || !stamp.receiver) return null;
+            const part = String(stamp.part || '').toLowerCase();
+            if (part === 'pussy') return scIntentOption('vaginal:' + stamp.receiver);
+            if (part !== 'cock' || !stamp.giver) return null;
+            const giver = (SC.positions || []).find(p => scPosFid(p) === stamp.giver);
+            if (!giver) return null;
+            const pussy = Number(scPosGender(giver)) === 1 || scPosIntersex(giver);
+            return scIntentOption((pussy ? 'vaginal:' : 'anal:') + stamp.giver);
+        }
+
+        // A prepare row just joined: the Intent pulldown moves on to its follow-up (scIntentAfterPrepare).
+        function scIntentFollowPrepare(stamp) {
+            const next = scIntentAfterPrepare(stamp);
+            if (next) scApplyIntent(next);
         }
 
         // Edit a chain and its stamps together: add (reg, stamp) at the end; remove / up / down / front entry idx.
@@ -14110,20 +14401,24 @@
             const beforeStamp = scRowStamp(sinfo, beforeChain, 0);
             const before = beforeChain[0] || '';
             if (op === 'add' || op === 'current') chainCacheRows([a]);
+            let addedStamp = null;
             if (op === 'current') {
                 // C (2026-11-18): the entry (a filter row: reg's first entry, else a new one) moves to the top, so the
                 // scene starts with it.
                 let L = beforeChain;
                 let k = ci >= 0 ? ci : L.findIndex(r => deRegEq(r, reg));
                 if (k < 0) {
-                    L = chainEdit(sinfo, L, 'add', -1, reg, scNewStamp(reg));
+                    addedStamp = scNewStamp(reg);
+                    L = chainEdit(sinfo, L, 'add', -1, reg, addedStamp);
                     k = L.length - 1;
                 }
                 SC.selectedRegistries = chainEdit(sinfo, L, 'front', k, reg, null);
             } else {
                 // The entry's intent: the Intent pulldown's pick when it joins; it leaves with the entry.
-                SC.selectedRegistries = chainEdit(sinfo, beforeChain, op, ci, reg, op === 'add' ? scNewStamp(reg) : null);
+                if (op === 'add') addedStamp = scNewStamp(reg);
+                SC.selectedRegistries = chainEdit(sinfo, beforeChain, op, ci, reg, addedStamp);
             }
+            scIntentFollowPrepare(addedStamp);
             const first = SC.selectedRegistries[0] || '';
             const firstStamp = scRowStamp(sinfo, SC.selectedRegistries, 0);
             if (first && (!deRegEq(first, before) || firstStamp !== beforeStamp)) {
@@ -14172,7 +14467,7 @@
                     second + curCellHtml('sc', i, creator && !cur) + deAnimRowCells(a, creator && r.chainIdx >= 0 ? scRowBadge(sinfo, chain, r.chainIdx, reg) : '') + `</tr>`;
             }).join('');
             // Static thead (filter row inputs keep focus); only the rows re-render.
-            document.getElementById('sc-anims-tbody').innerHTML = html;
+            document.getElementById('sc-anims-tbody').innerHTML = html + scEmptyHintRowsHtml('sc');
             animTableStickFilterRow('sc-anims-tbody');
             scUpdateSaveAnimButton();
         }
@@ -14212,13 +14507,19 @@
                 deOnFilterAnimsResult(payload, String(rid));
                 return;
             }
+            if (String(rid).startsWith('h')) {
+                scOnEmptyHintResult(payload, String(rid));
+                return;
+            }
             if (String(rid).startsWith('a')) {
                 if (String(rid) !== 'a' + SC.animQueryId) return;
                 // Pinned rows (_also_registries the filter did not return, 2026-12-12): in-thread ones stay for the
                 // top (selected) section; they never count as matches (count, empty checks).
-                const all = scFilterAnimsByHasDescription(payload._anims || []);
+                const raw = payload._anims || [];
+                const all = scFilterAnimsByHasDescription(raw);
                 const inThreadSet = new Set(SC.inThreadRegistries || []);
-                const pinned = all.filter(a => a._pinned && inThreadSet.has(a._registry));
+                // In-thread rows stay whatever their description (the has-description default must not hide them).
+                const pinned = raw.filter(a => a._pinned && inThreadSet.has(a._registry));
                 let anims = all.filter(a => !a._pinned);
                 if (scDropDeviousTagIfEmpty(anims) || scDropFemdomIfEmpty(anims)) {
                     scRefreshAnims();
@@ -14235,8 +14536,14 @@
                     scRefreshAnims();
                     return;
                 }
+                if (scHasDescriptionSoftFallback(anims)) {
+                    scRefreshTags();
+                    scRefreshAnims();
+                    return;
+                }
                 SC.filterChain = [];
                 SC.relaxChain = [];
+                scNoteEmptyHint('sc', anims.length);
                 SC.lastAnims = anims.concat(pinned);
                 SC.lastAnimRegistries = SC.lastAnims.map(a => a._registry).filter(Boolean);
                 const countEl = document.getElementById('sc-anim-count');
@@ -14245,7 +14552,7 @@
                     countEl.textContent = `animations ${anims.length}/${payload._total_enabled || '?'}`
                         + (cast ? ` (${cast})` : '');
                 }
-                chainCacheRows(all);
+                chainCacheRows(raw);
                 // No opening seed (2026-11-14): the chain starts empty and Start stays greyed until a pick.
                 if (SC.mode !== 'active') {
                     scSyncPositionsToLastAnim();
@@ -14761,6 +15068,13 @@
             // else custom (scIntentCurrent derives it from '').
             SC.intentSel = '';
             SC.listRequireAll = !!p.require_all;
+            // The session's has description pick (undescribed, say) can empty the line's list (2026-12-15: cuddle, 0 of
+            // 5). Start on the default, once per open: a rebind keeps a pick made since. The session pick itself stays.
+            if (!SC.listDesc) {
+                SC.listDesc = 'default';
+                SC.hasDescription = 'described';
+                scRenderHasDescriptionPulldown();
+            }
             // The cuddle line (2026-11-30): the Intent pulldown's cuddle pick (cuddle white; sexual and
             // SC_CUDDLE_SUPPRESS red). The line's orgasm mode below still applies.
             if (String(p.intent || '').toLowerCase() === 'cuddle') {
@@ -14778,6 +15092,8 @@
                 SC.filterAuto = true;
                 scRenderGenderButton();
             }
+            // Cuddle stays gender grey (2026-12-13): the chain's 'gender' step would turn it back on.
+            if (String(p.intent || '').toLowerCase() === 'cuddle') scCuddleGenderOff();
             // A clean line turns the clean word on, once per open: a rebind keeps the player's off (info.clean).
             const info = deSceneInfoForPick();
             // Applied only against the scene's own cast: an apply while the seed cast still shows (2026-11-15 L689)
@@ -14973,6 +15289,11 @@
                 const src = p._src != null ? p._src : i;
                 const mods = scParseMods(p);
                 const tr = document.createElement('tr');
+                // − (2026-12-13): takes the actor out of the live scene (deRemoveActor); none for the last actor.
+                const tdRemove = document.createElement('td');
+                tdRemove.className = 'col-remove';
+                if (live && liveCount > 1)
+                    tdRemove.innerHTML = `<div class="action-btn minus_button" title="remove from scene" onmousedown="event.preventDefault()" onclick="deRemoveActor(${src})">−</div>`;
                 // Orgasm button only for a live scene; the unbound template view has no actors.
                 const tdOrg = document.createElement('td');
                 tdOrg.className = 'col-orgasm';
@@ -15008,9 +15329,6 @@
                 const livePos = live ? (liveInfo.positions[src] || {}) : {};
                 const added = !!livePos._added;
                 tdName.innerHTML = `<div class="action-btn" onmousedown="event.preventDefault()" onclick="deInsertActor(${i})">${escapeHtml((added && livePos._name) || names[i] || 'actor ' + i)}</div>`;
-                // Added, not yet in the thread: ✕ takes it back off.
-                if (added)
-                    tdName.innerHTML += `<span class="cell-toggle" title="remove from scene" onclick="deRemoveAddedActor(${src})">✕</span>`;
                 const tdDressed = document.createElement('td');
                 tdDressed.className = 'col-dressed';
                 tdDressed.innerHTML = `<span class="cell-toggle ${p._dressed ? 'on' : ''}${offCls}" title="${p._dressed ? 'clothed' : 'unclothed'}" ${toggle('deTogglePosDressed', i)}>${p._dressed ? '\u{1F455}' : '—'}</span>`;
@@ -15044,6 +15362,7 @@
                 if (editable && available.length)
                     list.appendChild(createPulldown(available, 'add', v => deAddPosMod(i, v)));
                 tdMods.appendChild(list);
+                tr.appendChild(tdRemove);
                 tr.appendChild(tdOrg);
                 tr.appendChild(tdIdx);
                 tr.appendChild(tdMove);
@@ -15060,7 +15379,7 @@
                 deAddableNearbyActors(liveInfo).forEach(a => {
                     const tr = document.createElement('tr');
                     tr.className = 'de-nearby-row';
-                    tr.innerHTML = `<td class="col-orgasm"></td><td class="col-idx"></td>` +
+                    tr.innerHTML = `<td class="col-remove"></td><td class="col-orgasm"></td><td class="col-idx"></td>` +
                         `<td class="col-move"><span class="cell-toggle" title="add to scene" onclick="deAddActor(${a.formId})">+</span></td>` +
                         `<td class="col-name">${escapeHtml(a.name)}</td>` +
                         `<td class="col-dressed"></td><td class="col-o"></td><td class="col-deny"></td><td class="col-v"></td><td class="col-mods"></td>`;
@@ -15094,17 +15413,30 @@
         }
 
         // scEligibleNearbyActors (status ok: not in a SexLab scene, not locked / dead / child) minus the cast.
+        // Actors removed this edit (info.removed, deRemoveActor) come first: they are still in the SexLab thread, so
+        // scEligibleNearbyActors leaves them out, and + puts them back.
         function deAddableNearbyActors(info) {
-            const inScene = new Set((info.positions || []).map(p => formIdU32(p && (p._form_id != null ? p._form_id : p.formId))));
-            return scEligibleNearbyActors()
-                .filter(a => a.formId && !inScene.has(a.formId))
-                .sort((a, b) => (a.dist - b.dist) || a.name.localeCompare(b.name));
+            const fidOf = p => formIdU32(p && (p._form_id != null ? p._form_id : p.formId));
+            const inScene = new Set((info.positions || []).map(fidOf));
+            const removed = (info.removed || []).map(p => ({ formId: fidOf(p), name: p._name || p.name || '?', dist: -1 }));
+            const removedIds = new Set(removed.map(r => r.formId));
+            return removed.concat(scEligibleNearbyActors()
+                .filter(a => a.formId && !inScene.has(a.formId) && !removedIds.has(a.formId))
+                .sort((a, b) => (a.dist - b.dist) || a.name.localeCompare(b.name)));
         }
 
         function deAddActor(formId) {
             const info = deStopLiveInfo();
             if (!info || !info.positions || info.positions.length >= 5) return;
-            const a = deAddableNearbyActors(info).find(x => x.formId === formIdU32(formId));
+            const fid = formIdU32(formId);
+            // A removed live actor comes back as it was (no _added: the thread still has them).
+            const back = (info.removed || []).findIndex(p => formIdU32(p._form_id != null ? p._form_id : p.formId) === fid);
+            if (back >= 0) {
+                info.positions.push(info.removed.splice(back, 1)[0]);
+                deOnActorsChanged(info);
+                return;
+            }
+            const a = deAddableNearbyActors(info).find(x => x.formId === fid);
             if (!a) return;
             const entry = Object.assign(scPosFromPool(a), { _added: 1 });
             info.positions.push(entry);
@@ -15112,18 +15444,22 @@
             deOnActorsChanged(info);
         }
 
-        function deRemoveAddedActor(i) {
+        // − in the actor table (2026-12-13): an added actor just goes; a live one leaves on the commit. info.removed
+        // keeps them for + until then; the commit's _positions without them makes Papyrus run ChangeActors with the
+        // smaller cast (Scene.ApplyWebUICommit). Never the last actor. i = index in the SceneInfo's positions.
+        function deRemoveActor(i) {
             const info = deStopLiveInfo();
             const p = info && (info.positions || [])[i];
-            if (!p || !p._added) return;
+            if (!p || info.positions.length <= 1) return;
             info.positions.splice(i, 1);
+            if (!p._added) (info.removed = info.removed || []).push(p);
             deOnActorsChanged(info);
         }
 
-        // Cast size changed: the old animation and any earlier pick no longer fit. Re-filter for the new cast
-        // and open the animation table; Continue stays off until a fitting animation is picked.
+        // Cast changed (added or removed actors): the old animation and any earlier pick no longer fit. Re-filter for
+        // the new cast and open the animation table; Continue stays off until a fitting animation is picked.
         function deOnActorsChanged(info) {
-            info.pendingActorChange = info.positions.some(p => p && p._added);
+            info.pendingActorChange = info.positions.some(p => p && p._added) || (info.removed || []).length > 0;
             info.dirty = true;
             if (DE.pendingSwitch && DE.pendingSwitch.key === info.key) {
                 DE.pendingSwitch = null;
@@ -15448,7 +15784,8 @@
 
         // Swap two actors of the live scene. Only the SceneInfo changes here; the
         // commit close (flushSceneInfos) runs ChangeActors if the order differs; Cancel drops the reorder.
-        // DE.posDraft stays put: its settings belong to the animation slot, not the actor.
+        // DE.posDraft stays put: its settings belong to the animation slot, not the actor; except the victim role, which
+        // is the actor's and moves with them (2026-12-13; the commit applies it by form id).
         // A pending pick (2026-11-30): the rows show the pick's seating, so ▲/▼ swap that order (pend.order);
         // deSendPendingSwitch sends it with the pick in one commit (ChangeActors, then the switch).
         function deMovePos(i, dir) {
@@ -15471,6 +15808,12 @@
             const tmp = info.positions[i];
             info.positions[i] = info.positions[j];
             info.positions[j] = tmp;
+            const di = DE.posDraft[i], dj = DE.posDraft[j];
+            if (di && dj) {
+                const v = di._victim;
+                di._victim = dj._victim;
+                dj._victim = v;
+            }
             if (typeof selectedSceneInfo === 'function' && selectedSceneInfo() === info
                     && SC.positions && i < SC.positions.length && j < SC.positions.length) {
                 const t = SC.positions[i];
@@ -15744,7 +16087,13 @@
                 deRefreshFilterAnims();
                 return;
             }
+            if (scHasDescriptionSoftFallback(anims)) {
+                scRefreshTags();
+                deRefreshFilterAnims();
+                return;
+            }
             SC.filterChain = [];
+            scNoteEmptyHint('de', anims.length);
             DE.filterAnims = anims;
             const countEl = document.getElementById('de-anim-count');
             if (countEl) countEl.textContent = `animations ${anims.length}/${payload._total_enabled || '?'}`;
@@ -15826,8 +16175,9 @@
             }] }));
         }
 
-        // Description Editor chain edit (ci: the entry for remove / up / down; repeats allowed, 2026-11-17). add only
-        // adds (2026-11-18: C makes an entry current, deMakeCurrent). The current entry's index follows the edit.
+        // Description Editor chain edit (ci: the entry for remove / up / down; repeats allowed, 2026-11-17). The current
+        // entry's index follows the edit. A non-empty chain always has a current entry (2026-12-13): an added animation
+        // becomes current, and an edit that leaves none current makes the entry at ci (else the first) current.
         function deChainOp(a, op, ci) {
             const info = deSceneInfoForPick();
             const reg = a && a._registry;
@@ -15837,7 +16187,8 @@
             let cur = deCurrentChainIdx(info);
             const before = deChainFor(info);
             // The entry's intent: the Intent pulldown's pick when it joins; it leaves with the entry.
-            info.chainRegistries = chainEdit(info, before, op, ci, reg, op === 'add' ? scNewStamp(reg) : null);
+            const addedStamp = op === 'add' ? scNewStamp(reg) : null;
+            info.chainRegistries = chainEdit(info, before, op, ci, reg, addedStamp);
             if (op === 'remove') cur = ci === cur ? -1 : (ci < cur ? cur - 1 : cur);
             else if (op === 'up' && ci > 0) cur = cur === ci ? ci - 1 : (cur === ci - 1 ? ci : cur);
             else if (op === 'down' && ci < before.length - 1) cur = cur === ci ? ci + 1 : (cur === ci + 1 ? ci : cur);
@@ -15845,11 +16196,19 @@
             else info.chainPos = cur;
             deCommitChain(info);
             deRenderAnimList();
+            scIntentFollowPrepare(addedStamp);
+            // 2026-12-13: fdThreesome left alone at _chain_pos -1; two entries, neither current.
+            const after = deChainFor(info);
+            if (!after.length) return;
+            if (op === 'add') deMakeCurrentIdx(info, after.length - 1, a);
+            else if (deCurrentChainIdx(info) < 0)
+                deMakeCurrentIdx(info, Math.min(Number.isInteger(ci) && ci >= 0 ? ci : 0, after.length - 1));
         }
 
         // Row click: a chain row leaves the chain (that entry); a filter row below joins it again, even when the
-        // animation is already chained (2026-11-17). It does not become current (2026-11-18): C does (deMakeCurrent). The only entry stays (an empty _chain_registries keeps the scene's chain); removing the
-        // current one makes the next entry current.
+        // animation is already chained (2026-11-17), and becomes current (2026-12-13, deChainOp). The only entry stays
+        // (an empty _chain_registries keeps the scene's chain); removing the current one makes the next entry current
+        // (deChainOp).
         function deClickAnimRow(i, ev) {
             const info = deSceneInfoForPick();
             const a = chainShownRows.de[i];
@@ -15865,13 +16224,7 @@
                 return;
             }
             if (deChainFor(info).length <= 1) return;
-            const wasCurrent = k === deCurrentChainIdx(info);
             deChainOp(a, 'remove', k);
-            if (wasCurrent) {
-                const rest = deChainFor(info);
-                const next = Math.min(k, rest.length - 1);
-                if (next >= 0) deMakeCurrentIdx(info, next);
-            }
         }
 
         // The stored intent of reg in the bound scene ({reg, intent, clean}), or null.
@@ -15925,8 +16278,7 @@
                 deMakeCurrentIdx(info, idx, a);
                 return;
             }
-            deChainOp(a, 'add');
-            deMakeCurrentIdx(info, deChainFor(info).length - 1, a);
+            deChainOp(a, 'add');  // makes the new entry current
         }
 
         // Start (animation filter tab) is live only while a pick differs from the playing animation.
@@ -15988,7 +16340,7 @@
                     chainCellHtml('de', i, r.chainIdx, chain.length) + curCellHtml('de', i, !isCurrent && !listPick) +
                     deAnimRowCells(a, badge) + `</tr>`;
             }).join('');
-            host.innerHTML = html;
+            host.innerHTML = html + scEmptyHintRowsHtml('de');
             animTableStickFilterRow('de-anims-tbody');
             deRenderStartBtn();
             uiLayoutLog('anim list');

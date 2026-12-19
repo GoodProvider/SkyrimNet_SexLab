@@ -63,4 +63,10 @@ namespace StrategyDecision
         const std::string& optionsJson, std::function<void(int)> done);
     /// Skyrim relationship rank between two actors (Papyrus GetRelationshipRank: 4 lover .. -4 archnemesis; 0 none).
     int RelationshipRank(RE::Actor* a, RE::Actor* b);
+    /// The actor's hold against dialogue decisions (a strategy just set by a request) ends now: a clean began or
+    /// ended. Called under OrgasmEngine's g_lock; touches only this module's game-thread map.
+    void ClearHold(RE::FormID id);
+    /// A decision request last failed with ai_disabled (SkyrimNet Global AI off) and none succeeded since: asked /
+    /// ordered / punished requests answer kDropped at once instead of waiting for a reply that will not come.
+    bool AiOff();
 }

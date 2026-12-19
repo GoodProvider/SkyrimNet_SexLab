@@ -1,0 +1,1 @@
+FOMOD option: Allow NPCs to play the mini-game (dashboard: NPC minigame actions > Allow NPCs to play the mini-game).
