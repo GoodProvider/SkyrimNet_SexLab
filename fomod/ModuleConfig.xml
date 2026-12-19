@@ -1,9 +1,10 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/Cutleast/FOMOD-Creation-Kit/master/res/schemas/ModConfig5.0.xsd">
   	<!-- this file is generated from FOMOD_source/ModuleConfig.xml -->
-	<moduleName>SkyrimNet SexLab (0.37.11)</moduleName>
+	<moduleName>SkyrimNet SexLab (0.38.0)</moduleName>
 	<moduleImage path="images\sexlab_logo.png"/>
 	<requiredInstallFiles>
 		<folder source="core" destination="" alwaysInstall="true" priority="0"/>
+		<folder source="option_minigame\page\SKSE" destination="SKSE" alwaysInstall="true" priority="0"/>
 	</requiredInstallFiles>
 	<installSteps order="Explicit">
 		<installStep name="Optional">
@@ -82,6 +83,44 @@
 							</files>
 							<typeDescriptor>
 								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+					</plugins>
+				</group>
+			</optionalFileGroups>
+		</installStep>
+		<installStep name="Multi-orgasm Mini Game">
+			<optionalFileGroups order="Explicit">
+				<group name="Multi-orgasm Mini Game" type="SelectAny">
+					<plugins order="Explicit">
+						<plugin name="Allow multi-orgasm">
+							<description> Actors can orgasm several times in one scene, or not at all. Enjoyment rises at a steady rate shaped by SexLab's skill, Lewd/Pure, victim/aggressor and relationship rank. Unchecked (or Allow mini-game unchecked): everyone orgasms together at the end of the scene instead. Dashboard: Enjoyment > Orgasm mode.</description>
+							<image path="images\sexlab_logo.png" />
+							<files>
+								<folder source="option_minigame\multi\SKSE" destination="SKSE" alwaysInstall="false" installIfUsable="false" priority="0"/>
+							</files>
+							<typeDescriptor>
+								<type name="Recommended"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Allow mini-game">
+							<description> In scenes you take part in, a HUD shows everyone's enjoyment. You arouse (Num 9 or right mouse, costs stamina) or calm (Num 8 or left mouse, costs magicka; at 90%+ it edges) the focused actor. You can ask, order or punish others (Num .) and aid them with healing or stamina (Num Enter). Needs Allow multi-orgasm. Dashboard: Enjoyment > Orgasm mode, keys under Mini-game.</description>
+							<image path="images\sexlab_logo.png" />
+							<files>
+								<folder source="option_minigame\play\SKSE" destination="SKSE" alwaysInstall="false" installIfUsable="false" priority="0"/>
+							</files>
+							<typeDescriptor>
+								<type name="Recommended"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Allow NPCs to play the mini-game">
+							<description> NPCs play too. SkyrimNet's decision model picks each NPC's strategy (arouse all, arouse self, deny, ...), shown on the HUD. NPCs can punish, aid, and deny or allow orgasm through LLM actions. Unchecked: every NPC plays Arouse all, the HUD shows no strategy, and those actions are off. Each one can be turned on or off in the dashboard under NPC minigame actions.</description>
+							<image path="images\sexlab_logo.png" />
+							<files>
+								<folder source="option_minigame\npc\SKSE" destination="SKSE" alwaysInstall="false" installIfUsable="false" priority="0"/>
+							</files>
+							<typeDescriptor>
+								<type name="Recommended"/>
 							</typeDescriptor>
 						</plugin>
 					</plugins>
