@@ -615,6 +615,16 @@ namespace Hud
             auto* player = RE::PlayerCharacter::GetSingleton();
             std::int32_t sid = 0;
             if (OrgasmEngine::SceneIdOf(player, sid)) {
+                // Auto play is strategy picks + the player's turn, both mini-game only (the HUD hides the cell).
+                bool miniGame = false;
+                {
+                    std::lock_guard lock(g_lock);
+                    miniGame = g_miniGame;
+                }
+                if (!miniGame) {
+                    webui_log::info("Hud: auto play ignored (mini-game off)");
+                    return;
+                }
                 const bool on = !OrgasmEngine::IsAutoPlay();
                 if (OrgasmEngine::SetAutoPlay(on) && on) {
                     StrategyDecision::OnAutoPlay();
@@ -901,11 +911,14 @@ namespace Hud
                 }
                 keys[it->second] = std::move(cb);
             }
-            if (miniGame) {
-                // Fixed focus keys 1-4 (DX 0x02..0x05) select positions 0-3.
+            if (miniGame || controls) {
+                // Fixed focus keys 1-4 (DX 0x02..0x05) select positions 0-3: the mini-game's arouse / calm target and
+                // the deny key's (a controls key), so they stay with the mini-game off.
                 for (std::size_t i = 0; i < 4; ++i) {
                     keys[static_cast<std::uint32_t>(0x02 + i)] = [i]() { SetFocusIndex(i); };
                 }
+            }
+            if (miniGame) {
                 if (mouse) {
                     // LMB calms, RMB arouses (alongside the dashboard keys).
                     keys[kMouseCalmDx] = []() { OnArouseOrCalm(false); };
@@ -1070,15 +1083,15 @@ namespace Hud
                 { "enabled", dx != 0 && (b.miniGame ? g_miniGame : g_showControls) },
             });
         }
-        // Fixed focus keys 1-4 (DX 0x02..0x05), mini-game only.
+        // Fixed focus keys 1-4 (DX 0x02..0x05): mini-game or HUD controls (deny acts on the focus).
         for (std::uint32_t i = 0; i < 4; ++i) {
             out.push_back({
                 { "control", "focus" + std::to_string(i + 1) },
-                { "group", "minigame" },
+                { "group", g_miniGame ? "minigame" : "controls" },
                 { "fixed", true },
                 { "dx", 0x02 + i },
                 { "key", std::to_string(i + 1) },
-                { "enabled", g_miniGame },
+                { "enabled", g_miniGame || g_showControls },
             });
         }
         // Fixed mouse buttons, mini-game + sexlab.minigame.mouse only.
@@ -1304,6 +1317,8 @@ namespace Hud
             ResolveFocus(actors, acting ? acting->GetFormID() : 0);
             j["groups"] = { { "enjoyment", g_showEnjoyment }, { "controls", g_showControls },
                 { "minigame", g_miniGame } };
+            // Focus column: the mini-game's target and deny's (a controls key).
+            j["focusOn"] = g_miniGame || g_showControls;
             int focusPos = -1;
             nlohmann::json rows = nlohmann::json::array();
             for (std::size_t i = 0; i < actors.size(); ++i) {
@@ -1391,8 +1406,15 @@ namespace Hud
         }
         // Num 0 cell: auto = hand to AI (own scene, manual); control = take back (auto play); leave = leave the NPC
         // scene the player joined.
+        bool miniGameOn = false;
+        {
+            std::lock_guard lock(g_lock);
+            miniGameOn = g_miniGame;
+        }
         if (controlling) {
             j["takeControlLabel"] = "leave";
+        } else if (!miniGameOn) {
+            j["takeControlLabel"] = "";  // auto play is mini-game only: hud.html hides the cell
         } else if (OrgasmEngine::IsAutoPlay()) {
             j["takeControlLabel"] = "control";
         } else {

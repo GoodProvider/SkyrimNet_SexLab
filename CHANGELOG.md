@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.38.1 (unreleased)
+
+### Mini-game off
+- **Always Orgasm Together rises in lockstep (2026-12-18):** everyone starts at 0 (a late joiner at the scene's current level, on its progress) and `ApplyTogetherCurve` is one linear curve for all, so every bar shows the same value up to the shared orgasm. The SexLab bonus no longer bends the Together curve; the dashboard setting **Together curve strength** (`sexlab.enjoyment.together_k_range`) is removed, and **Starting enjoyment cap** applies to the mini-game only. Orgasm mode now says it has no effect while Disable OrgasmEngine is on.
+- **HUD follows the mini-game (2026-12-18):** with `g_miniGame` off (Orgasm mode Always Orgasm Together, or `sexlab.enjoyment.engine_disabled`), the Num 0 cell is hidden in the player's own scene (`takeControlLabel` ""; `OnTakeControl` ignores the auto play toggle there, log `Hud: auto play ignored (mini-game off)`); joined to an NPC scene it still reads *leave*. The focus column and keys 1-4 now follow `g_miniGame || sexlab.hud.controls` (state `focusOn`, hotkey map group `controls` when the mini-game is off), because Num 1 deny acts on the focus.
+- **Ask panel (2026-12-18):** `OrgasmEngine::GetRequestOptions` returns no strategy requests with the mini-game off (`ApplyRequestNow` refused them anyway). Punish, free-text asks and first times are unchanged.
+- **Dimmed, not hidden (2026-12-18):** with the mini-game off, calm, arouse, aid and the own-scene Num 0 cell (*auto*) stay on the HUD grid, dimmed, with a "needs Orgasm mode = Multi-Orgasm Mini-game" tooltip; their keys stay unbound. With **Show scene controls** off the grid still hides.
+- **Dashboard text:** every Mini-game and NPC minigame actions setting now starts "Needs Orgasm mode = Multi-Orgasm Mini-game."; Orgasm mode and Disable OrgasmEngine name the HUD parts they drop. The Ask / Order / Punish key says only asking and ordering need the mini-game.
+
+### HUD
+- **No magicka / stamina bars (2026-12-18):** the actor rows and the payer row (controlling an NPC) lose their resource bars; the enjoyment bar takes their width (300 px). Skyrim's own meters still show as stamina / magicka are spent, and calm / arouse still strike through when unaffordable.
+
+### Dashboard
+- **Regrouped (2026-12-18):** category **Enjoyment** is renamed **Orgasm Engine** (both of its blocks, now one) and sits after **Controls**, followed by **Scene HUD**, then **Editor**. Its first three settings: **Disable OrgasmEngine, switch back to SexLab** (now says every other Orgasm Engine setting has no effect while it is on), **Orgasm mode**, **Stages follow enjoyment**. **Display DOM slave enjoyment** moved to **Debug**. **Enjoyment budget for strategy play** (`sexlab.minigame.enjoyment_budget`) moved from **Mini-game** to **NPC minigame actions**, after **NPCs pick strategies**. Paths and defaults are unchanged, so saved settings keep their values.
+
+### Scene Creator
+- **Start always lit (2026-12-18):** with an empty chain, Start adds a random animation from the current list (`scChainOp(a, 'add', -1)`, so it re-seats the actors and copies its defaults like a click) and starts it; with an empty list it does nothing.
+
+### Install
+- **FOMOD page Multi-orgasm Mini Game, three boxes (2026-12-18):** **Vanilla SexLab** (off by default, marker `fomod/minigame_sexlab.txt`, `option_minigame/sexlab/`): `sexlab.enjoyment.engine_disabled`, overrides the other two. **Multi-orgasm mini-game** (on, `minigame_multi.txt`): Orgasm mode, needs Vanilla SexLab unchecked. **NPCs play mini-game** (on, `minigame_npc.txt`): `sexlab.npc_minigame.enabled`, needs the mini-game. Allow mini-game (`option_minigame/play/`) is gone: it only ever mattered together with Allow multi-orgasm. `MCM.MiniGame_FomodApply` compares meanings, not digit strings: `fomod/minigame_applied.txt` is now `v2` + vanilla/mini/npc digits (none yet: `v2011`); older three- and four-digit files are read as before (mini = multi and play).
+
 ## [0.38.0](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.38.0) — since [0.37.11](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11)
 
 ### NPC strategy

@@ -14441,7 +14441,8 @@
             const anims = SC.lastAnims || [];
             const creator = SC.mode !== 'active';
             const chain = scSelectedRegistries();
-            document.getElementById('sc-btn-start').classList.toggle('disabled', creator && chain.length === 0);
+            // Start stays enabled with nothing chosen: scStart then picks a random listed animation (2026-12-18).
+            document.getElementById('sc-btn-start').classList.remove('disabled');
             const inThread = new Set(SC.inThreadRegistries || []);
             const rows = creator
                 ? chainOrderedRows(anims, chain, {})
@@ -14740,6 +14741,14 @@
 
         function scStart() {
             if (document.getElementById('sc-btn-start').classList.contains('disabled')) return;
+            // Nothing chosen: chain a random animation from the current list (re-seats the actors and copies its
+            // defaults, as a click does). An empty list does not start; its no-match hint is already showing.
+            if (SC.mode !== 'active' && scSelectedRegistries().length === 0) {
+                const pool = (SC.lastAnims || []).filter(a => a && a._registry);
+                if (!pool.length) return;
+                scChainOp(pool[Math.floor(Math.random() * pool.length)], 'add', -1);
+                if (scSelectedRegistries().length === 0) return;
+            }
             const sinfo = applySceneMenuDraftToSceneInfo({ pendingCreate: true, mode: 'creator' });
             // The first row's intent decides the start's clean / prepare (its stamp; none: the pulldown's).
             const chain = scSelectedRegistries();

@@ -106,7 +106,6 @@ namespace OrgasmEngine
             // SexLab bonus (skill, Lewd/Pure, victim/aggressor, relationship rank): see ComputeBonus.
             float bonusScale = 0.5f;
             float bonusClamp = 0.75f;
-            float togetherK = 2.0f;          // Together: curve exponent k = 1 + togetherK x bonus
             float miniGameBonusMult = 1.0f;  // Mini-game: passive gain x (1 + this x bonus)
             float npcStepMin = 4.0f;         // Mini-game: enjoyment per NPC step, random in [min, max]
             float npcStepMax = 8.0f;         // (timed scenes: only the spread around the calibrated step)
@@ -1259,9 +1258,9 @@ namespace OrgasmEngine
             return std::clamp((static_cast<float>(completed) + frac) / static_cast<float>(denom), 0.0f, 1.0f);
         }
 
-        // Caller holds g_lock. E(p) = 1 - (1 - p)^k, k = 1 + togetherK x bonus: a positive bonus rises fast and
-        // flattens, a negative one starts slow. Each step closes the matching share of the gap to the target,
-        // so carried-over or external enjoyment still lands on the target at p = 1. Before the final stage the
+        // Caller holds g_lock. Lockstep: one linear curve for everyone (no bonus). Each step closes the share
+        // (p1 - p0) / (1 - p0) of the gap to the target, so actors at the same level on the same curveP stay equal
+        // every tick, and carried-over enjoyment still lands on the target at p = 1. Before the final stage the
         // curve stops at kRushHover, so nobody fires before the gate.
         void ApplyTogetherCurve(const SceneState& sc, ActorState& st, bool finalStage)
         {
@@ -1278,11 +1277,8 @@ namespace OrgasmEngine
                 st.curveP = p;  // stage back or a new animation: rebase
                 return;
             }
-            const float k = std::clamp(1.0f + g_settings.togetherK * st.bonus, 0.5f, 2.5f);
-            const auto curve = [k](float x) { return 1.0f - std::pow(1.0f - x, k); };
-            const float e0 = curve(st.curveP);
-            const float e1 = curve(p);
-            const float share = e0 < 1.0f ? std::clamp((e1 - e0) / (1.0f - e0), 0.0f, 1.0f) : 1.0f;
+            const float e0 = st.curveP;
+            const float share = e0 < 1.0f ? std::clamp((p - e0) / (1.0f - e0), 0.0f, 1.0f) : 1.0f;
             st.curveP = p;
             if (st.enjoyment < target) {
                 float next = st.enjoyment + (target - st.enjoyment) * share;
@@ -3377,7 +3373,6 @@ namespace OrgasmEngine
         s.gateVoiceMax = std::clamp(GetConfigFloat("sexlab.ending.gate_wait_max", 20.0f), 5.0f, 60.0f);
         s.bonusScale = std::max(0.0f, GetConfigFloat("sexlab.enjoyment.bonus_scale", 0.5f));
         s.bonusClamp = std::clamp(GetConfigFloat("sexlab.enjoyment.bonus_clamp", 0.75f), 0.0f, 1.0f);
-        s.togetherK = std::clamp(GetConfigFloat("sexlab.enjoyment.together_k_range", 2.0f), 0.0f, 5.0f);
         s.miniGameBonusMult = std::max(0.0f, GetConfigFloat("sexlab.enjoyment.minigame_bonus_mult", 1.0f));
         s.npcStepMin = std::clamp(GetConfigFloat("sexlab.minigame.npc_step_min", 4.0f), 0.0f, 100.0f);
         s.npcStepMax = std::clamp(GetConfigFloat("sexlab.minigame.npc_step_max", 8.0f), s.npcStepMin, 100.0f);
@@ -3416,11 +3411,11 @@ namespace OrgasmEngine
             s.domArousalScale,
             s.domArousalScalePlayer, s.arouseAmount, s.calmAmount, s.staminaCost, s.magickaCost, s.edgeSeconds,
             s.randomBonus, s.groupJoin, s.groupJoinFinal, s.stageSpike, s.gate, s.gateLeadDefault);
-        webui_log::info("OrgasmEngine: config engine_off={} mode={} bonus scale={} clamp={} together_k={} minigame_bonus={} npc "
+        webui_log::info("OrgasmEngine: config engine_off={} mode={} bonus scale={} clamp={} minigame_bonus={} npc "
                         "press={}-{}x/{}s gap={}s rest={}s step={}-{} mutual_target={} passive_share={} budget={} defaults={}/{}/{} "
                         "stage_by_enjoyment={} punish_after={}s hold_max={}s stall_end={}s afterglow={}s "
                         "max_serial_punish_rejects={} order_break={} npc_minigame={} npc_picks={} stage_punish={}",
-            s.engineOff, s.engineOff ? "sexlab" : s.miniGame ? "minigame" : "together", s.bonusScale, s.bonusClamp, s.togetherK, s.miniGameBonusMult,
+            s.engineOff, s.engineOff ? "sexlab" : s.miniGame ? "minigame" : "together", s.bonusScale, s.bonusClamp, s.miniGameBonusMult,
             kPressMin, kPressMax, kPressTick, kPressGap, kRestSecs, s.npcStepMin, s.npcStepMax, s.mutualTarget, s.passiveShare, s.enjoymentBudget, InfoOf(s.defaultNormal).key,
             InfoOf(s.defaultAggressor).key, InfoOf(s.defaultVictim).key, s.stageAdvancePrimaryEnjoyment, s.stagePunishAfter,
             s.stageHoldMax, s.stallEndAfter, s.afterglowSeconds, s.maxSerialPunishRejects, s.orderBreakConfidence,
@@ -3462,6 +3457,19 @@ namespace OrgasmEngine
         sc.hasPlayer = hasPlayer;
         sc.staleSince = 0.0;
 
+        // Together: everyone rises in lockstep, so newcomers start at the scene's common level (0 at scene start)
+        // on the scene's progress, not at their SexLab seed.
+        const bool together = !g_settings.miniGame && !g_settings.engineOff;
+        float commonLevel = 0.0f;
+        if (together) {
+            for (const auto old : sc.actors) {
+                if (const auto at = g_actors.find(old);
+                    at != g_actors.end() && !at->second.dom && !at->second.afterglow) {
+                    commonLevel = std::max(commonLevel, at->second.enjoyment);
+                }
+            }
+        }
+
         std::vector<RE::FormID> ids;
         std::vector<RE::FormID> newcomers;
         for (std::size_t i = 0; i < actors.size(); ++i) {
@@ -3497,7 +3505,12 @@ namespace OrgasmEngine
                 // 80 and orgasm in seconds (2026-12-01 log: player seeded 79, came at stage 1/5). Capped by seed_max.
                 // DOM slaves are reset from DOM's level (SetDomMeter).
                 const float sexlabSeed = i < seeds.size() ? seeds[i] : 0.0f;
-                st.enjoyment = std::clamp(sexlabSeed, 0.0f, std::min(kMaxEnjoyment, g_settings.seedMax));
+                if (together) {
+                    st.enjoyment = commonLevel;
+                    st.curveP = SceneProgress(sc);
+                } else {
+                    st.enjoyment = std::clamp(sexlabSeed, 0.0f, std::min(kMaxEnjoyment, g_settings.seedMax));
+                }
                 std::uniform_real_distribution<float> jitter(g_settings.jitterMin, g_settings.jitterMax);
                 st.jitter = jitter(g_rng);
                 webui_log::info("OrgasmEngine: {:#x} jitter {:.3f} seed {:.1f} (sexlab {:.1f})", id, st.jitter,
@@ -5672,7 +5685,8 @@ namespace OrgasmEngine
         std::lock_guard lock(g_lock);
         const auto it = g_actors.find(target);
         const SceneState* sc = it != g_actors.end() ? SceneOf(it->second) : nullptr;
-        if (!sc) {
+        // Mini-game off: no strategies, so nothing a request could switch (ApplyRequestNow refuses).
+        if (!sc || !g_settings.miniGame) {
             return out;
         }
         const ActorState& st = it->second;

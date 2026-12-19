@@ -279,51 +279,71 @@ Function VirginBlood_FomodApply()
 EndFunction
 
 ; FOMOD page "Multi-orgasm Mini Game" always installs fomod/minigame_page.txt, plus one marker per checked box:
-; minigame_multi.txt (Allow multi-orgasm), minigame_play.txt (Allow mini-game), minigame_npc.txt (Allow NPCs to play).
-; minigame_applied.txt keeps the last applied choice as three 0/1 digits (none yet: "111", the dashboard defaults).
+; minigame_sexlab.txt (Vanilla SexLab: sexlab.enjoyment.engine_disabled), minigame_multi.txt (Multi-orgasm mini-game:
+; sexlab.enjoyment.mode), minigame_npc.txt (NPCs play mini-game: sexlab.npc_minigame.enabled).
+; minigame_applied.txt keeps the last applied choice as "v2" + three 0/1 digits: vanilla, mini, npc (none yet: the
+; dashboard defaults, vanilla 0 mini 1 npc 1). Older files: three digits multi/play/npc (mini = multi and play, vanilla
+; off) or four digits with the old Switch back to SexLab box last.
 ; Only a box that changed since then is applied, so clicking through with the defaults never overrides the
-; dashboard, and a reinstall with other boxes does apply. Orgasm mode is the mini-game only with multi and play both on.
+; dashboard, and a reinstall with other boxes does apply.
 Function MiniGame_FomodApply()
     String folder = "Data/SKSE/Plugins/SkyrimNet_SexLab/fomod/"
     if !MiscUtil.FileExists(folder+"minigame_page.txt")
         return
     endif
-    String now = "0"
-    if MiscUtil.FileExists(folder+"minigame_multi.txt")
-        now = "1"
-    endif
-    if MiscUtil.FileExists(folder+"minigame_play.txt")
-        now += "1"
-    else
-        now += "0"
-    endif
-    if MiscUtil.FileExists(folder+"minigame_npc.txt")
-        now += "1"
-    else
-        now += "0"
-    endif
-    String prev = "111"
+    bool vanillaNow = MiscUtil.FileExists(folder+"minigame_sexlab.txt")
+    bool miniNow = MiscUtil.FileExists(folder+"minigame_multi.txt")
+    bool npcNow = MiscUtil.FileExists(folder+"minigame_npc.txt")
+    bool vanillaPrev = false
+    bool miniPrev = true
+    bool npcPrev = true
+    String prev = "none"
     if MiscUtil.FileExists(folder+"minigame_applied.txt")
-        String saved = StringUtil.Substring(MiscUtil.ReadFromFile(folder+"minigame_applied.txt"), 0, 3)
-        if StringUtil.GetLength(saved) == 3
+        String saved = MiscUtil.ReadFromFile(folder+"minigame_applied.txt")
+        if StringUtil.Substring(saved, 0, 2) == "v2" && StringUtil.GetLength(saved) >= 5
+            prev = StringUtil.Substring(saved, 0, 5)
+            vanillaPrev = StringUtil.GetNthChar(saved, 2) == "1"
+            miniPrev = StringUtil.GetNthChar(saved, 3) == "1"
+            npcPrev = StringUtil.GetNthChar(saved, 4) == "1"
+        elseif StringUtil.GetLength(saved) >= 3
             prev = saved
+            miniPrev = StringUtil.GetNthChar(saved, 0) == "1" && StringUtil.GetNthChar(saved, 1) == "1"
+            npcPrev = StringUtil.GetNthChar(saved, 2) == "1"
+            vanillaPrev = StringUtil.GetLength(saved) >= 4 && StringUtil.GetNthChar(saved, 3) == "1"
         endif
     endif
-    if now == prev
+    String now = "v2" + MiniGame_Digit(vanillaNow) + MiniGame_Digit(miniNow) + MiniGame_Digit(npcNow)
+    if vanillaNow == vanillaPrev && miniNow == miniPrev && npcNow == npcPrev
+        if prev != now
+            MiscUtil.WriteToFile(folder+"minigame_applied.txt", now, append=False)
+        endif
         return
     endif
-    bool modeNow = StringUtil.Substring(now, 0, 2) == "11"
-    bool modePrev = StringUtil.Substring(prev, 0, 2) == "11"
-    bool npcNow = StringUtil.GetNthChar(now, 2) == "1"
-    bool npcPrev = StringUtil.GetNthChar(prev, 2) == "1"
-    String patch = ""
-    if modeNow != modePrev
+    ; Orgasm mode and the Vanilla SexLab box both live under "enjoyment": one object for both.
+    String enjoy = ""
+    if miniNow != miniPrev
         String mode = "Always Orgasm Together at the end"
-        if modeNow
+        if miniNow
             mode = "Multi-Orgasm Mini-game"
         endif
-        patch = "\"enjoyment\": { \"mode\": \"" + mode + "\" }"
+        enjoy = "\"mode\": \"" + mode + "\""
     endif
+    if vanillaNow != vanillaPrev
+        if enjoy != ""
+            enjoy += ", "
+        endif
+        String engineValue = "false"
+        if vanillaNow
+            engineValue = "true"
+        endif
+        enjoy += "\"engine_disabled\": " + engineValue
+    endif
+    String patch = ""
+    if enjoy != ""
+        patch = "\"enjoyment\": { " + enjoy + " }"
+    endif
+    ; Written as checked even with the mini-game off: the engine ignores it then, and turning the mini-game on in
+    ; the dashboard later restores this choice.
     if npcNow != npcPrev
         if patch != ""
             patch += ", "
@@ -334,14 +354,18 @@ Function MiniGame_FomodApply()
         endif
         patch += "\"npc_minigame\": { \"enabled\": " + npcValue + " }"
     endif
-    bool ok = true
-    if patch != ""
-        ok = SkyrimNetApi.PatchConfig(PLUGIN_CONFIG, "{ \"sexlab\": { " + patch + " } }")
-    endif
+    bool ok = SkyrimNetApi.PatchConfig(PLUGIN_CONFIG, "{ \"sexlab\": { " + patch + " } }")
     if ok
         MiscUtil.WriteToFile(folder+"minigame_applied.txt", now, append=False)
     endif
     Trace("MiniGame_FomodApply", "boxes "+prev+" -> "+now+" patch:"+patch+" ok:"+ok)
+EndFunction
+
+String Function MiniGame_Digit(bool on)
+    if on
+        return "1"
+    endif
+    return "0"
 EndFunction
 
 ; Dead actors can join scenes needs the SexLab 1.66 corpse patch (FOMOD option) unless P+. Always re-hashes, so

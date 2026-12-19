@@ -64,8 +64,8 @@
             display: none;
             flex-direction: column;
             gap: var(--space-sm);
-            /* Fixed width: focus + name + magicka + stamina + bar + lock columns (+ cell padding). */
-            width: calc(1.4em + 12em + 60px + 60px + 180px + 1.2em + 6 * var(--space-sm));
+            /* Fixed width: focus + name + bar + lock columns (+ cell padding). */
+            width: calc(1.4em + 12em + 300px + 1.2em + 4 * var(--space-sm));
         }
         #hud.visible { display: flex; }
         /* Last-stage list. Not a HUD group: it stays up when #hud is hidden. */
@@ -89,7 +89,7 @@
         /* Hidden parts keep their space so nothing else moves. */
         .off { visibility: hidden; }
 
-        /* Stage row (first table row, magicka..enjoyment columns): one bar per stage, active = yellow, rest = blue */
+        /* Stage row (first table row, enjoyment column): one bar per stage, active = yellow, rest = blue */
         .stages { display: flex; gap: 3px; }
         #enjoyment td.stagelabel { text-align: right; padding-right: 1em; color: var(--text-secondary); white-space: nowrap;
             max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
@@ -105,7 +105,7 @@
         }
         .stg.active { background-color: #ffd24f; }
 
-        /* Invisible table: focus | name | magicka | stamina | enjoyment (focus + resources: mini-game only) */
+        /* Invisible table: focus | name | enjoyment | lock (focus: mini-game or controls) */
         #enjoyment { border-collapse: collapse; width: 100%; visibility: hidden; }
         #enjoyment.visible { visibility: visible; }
         #enjoyment td { padding: 1px var(--space-sm) 1px 0; vertical-align: middle; }
@@ -113,11 +113,7 @@
         td.focus.on { color: var(--accent); }
         td.name { white-space: nowrap; width: 12em; max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
         td.name .dom { font-size: 0.7em; font-weight: 600; color: var(--accent); vertical-align: middle; }
-        td.barcell { width: 180px; }
-        td.rescell { width: 60px; }
-        .bar.res { height: 6px; }
-        .fill.magicka { background-color: #3f7fe0; }
-        .fill.stamina { background-color: #4fbf5a; }
+        td.barcell { width: 300px; }
         .bar {
             position: relative;
             height: 10px;
@@ -278,12 +274,6 @@
             return 'width:' + f.w + '%' + (f.c ? ';background-color:' + f.c : '');
         }
 
-        // Mini-game resource bar: kind 'magicka' (calm cost) or 'stamina' (arouse cost), pct 0..100.
-        function resBar(kind, pct, off) {
-            return '<td class="rescell' + (off || '') + '"><div class="bar res"><div class="fill ' + kind + '"' +
-                fillAttrs(pct) + '></div></div></td>';
-        }
-
         // Speed level names, slowest first. Mirrors OrgasmEngine::kSpeedLevelNames (SKSE_Source/include/OrgasmEngine.h).
         const SPEED_NAMES = ['gentle', 'normal', 'forceful'];
         const NO_STEP = '—';
@@ -415,12 +405,13 @@
             const keys = state.keys || {};
             const blocked = state.blocked || {};
 
-            // Enjoyment part: stage row + actor rows (bars; mini-game adds focus + magicka/stamina columns).
+            // Enjoyment part: stage row + actor rows (focus, name, enjoyment bar, lock). No magicka / stamina bars
+            // (2026-12-18): Skyrim's own meters show them; calm / arouse strike through when unaffordable.
             const rows = document.getElementById('rows');
             rowFills = [];
             let html = '';
-            // All columns are always emitted; non-minigame columns get .off so widths never change.
-            const mgOff = g.minigame ? '' : ' off';
+            // Focus column: mini-game or controls (deny acts on the focus); older plugins send no focusOn.
+            const focusOff = (state.focusOn === undefined ? g.minigame : state.focusOn) ? '' : ' off';
             {
                 actors.forEach(function (a, i) {
                     // Number = focus key; the focused actor's number becomes an arrow at its name.
@@ -429,26 +420,15 @@
                     const focus = shifted ? '⇧' : (i === state.focus) ? '▶' : (i < 4 ? String(i + 1) : '');
                     const cls = (a.flash ? ' flash' : '') + (!a.flash && a.near ? ' near' : '');
                     html += '<tr>' +
-                        '<td class="focus' + (i === state.focus || shifted ? ' on' : '') + mgOff + '">' + focus + '</td>' +
+                        '<td class="focus' + (i === state.focus || shifted ? ' on' : '') + focusOff + '">' + focus + '</td>' +
                         '<td class="name">' + esc(a.name) + (a.dom ? ' <span class="dom" title="DOM decides the orgasm">DOM</span>' : '') +
                             (a.strategy ? ' <span class="dom" title="mini-game strategy">' + esc(a.strategy) + '</span>' : '') + '</td>' +
-                        resBar('magicka', a.magicka, mgOff) + resBar('stamina', a.stamina, mgOff) +
                         '<td class="barcell"><div class="bar' + cls + (a.dom ? ' chancebar' : '') + '"><div class="fill"' +
                         fillAttrs(a.enjoyment, barColor(a.enjoyment)) + '></div>' + (a.dom ? '<span class="steplabel">' + esc(a.stepLabel || '') + '</span><span class="chance" title="chance the next step roll succeeds">' + a.chance + '%</span>' : '') +
                         '</div></td>' +
                         '<td class="lock">' + (a.denied ? '<span title="orgasm denied">🔒</span>' : '') + '</td>' +
                         '</tr>';
                 });
-            }
-            // Controlling an NPC: the player pays arouse / calm; their magicka / stamina sit under the actors.
-            if (html && g.minigame && state.payer) {
-                const p = state.payer;
-                html += '<tr class="payer">' +
-                    '<td class="focus"></td>' +
-                    '<td class="name">' + esc(p.name) + '</td>' +
-                    resBar('magicka', p.magicka) + resBar('stamina', p.stamina) +
-                    '<td class="barcell"></td><td class="lock"></td>' +
-                    '</tr>';
             }
             // Stage row on top, in the enjoyment bar column.
             const count = Number(state.stages) || 0, stage = Number(state.stage) || 0;
@@ -457,14 +437,14 @@
                 for (let i = 1; i <= count; i++) {
                     s += '<div class="stg' + (i === stage ? ' active' : '') + '" title="Stage ' + i + '/' + count + '"></div>';
                 }
-                // Bars span magicka + stamina + enjoyment columns; the label sits right-aligned before them: the scene's
+                // Bars sit in the enjoyment column; the label sits right-aligned before them: the scene's
                 // intent (2026-11-18), else "stages" (or "cleaning" / "preparing" while a clean / prepare plays).
                 const fallback = state.cleaning ? (state.preparing ? 'preparing' : 'cleaning') : 'stages';
                 const label = String(state.intent || '').trim() || fallback;
                 html = '<tr class="stagerow">' +
                     '<td class="focus"></td>' +
                     '<td class="stagelabel' + (state.cleaning ? ' cleaning' : '') + '" title="' + esc(label) + '">' + esc(label) + '</td>' +
-                    '<td colspan="3"><div class="stages">' + s + '</div></td>' +
+                    '<td><div class="stages">' + s + '</div></td>' +
                     '<td class="lock"></td></tr>' + html;
             }
             if (html !== lastRowsKey) {
@@ -489,8 +469,10 @@
             //           deny     end      free 📷
             //           auto (wide Num 0) ask      aid                   (Num 0: auto play / join; Num .: ask; Num Enter: aid)
             // Every slot is always emitted (hidden with .off) so nothing shifts when parts toggle.
+            // Mini-game keys (calm, arouse, aid, auto) are dimmed, not hidden, while the mini-game is off (2026-12-18).
             const cOff = !g.controls;
-            const mgcOff = cOff || !g.minigame;
+            const mgDim = !g.minigame;
+            const MG_TITLE = 'needs Orgasm mode = Multi-Orgasm Mini-game';
             const listOpen = !!(state.lastStage && state.lastStage.open);
             const listKey = listOpen ? { cls: 'list-key' } : { off: true };
             // The mid-scene options list: only the options key selects, so Num 6 keeps its stage job and label.
@@ -514,8 +496,8 @@
             c += ctl(keys, 'list_up', 'up', 5, listKey);
             c += ctl(keys, 'pos_up', 'PosUp', 0, { off: cOff });
             c += ctl(keys, 'skyrimnet', '', 1, { dim: true, off: cOff });
-            c += ctl(keys, 'calm', 'calm', 2, { blocked: blocked.calm, off: mgcOff });
-            c += ctl(keys, 'arouse', 'arouse', 3, { blocked: blocked.arouse, off: mgcOff });
+            c += ctl(keys, 'calm', 'calm', 2, mgDim ? { dim: true, title: MG_TITLE, off: cOff } : { blocked: blocked.calm, off: cOff });
+            c += ctl(keys, 'arouse', 'arouse', 3, mgDim ? { dim: true, title: MG_TITLE, off: cOff } : { blocked: blocked.arouse, off: cOff });
             c += ctl(keys, 'faster', faster || NO_STEP, 4, { dim: !faster || listOpen, off: cOff });
             c += ctl(keys, 'list_down', 'down', 5, listKey);
             c += ctl(keys, 'pos_down', 'PosDn', 0, { off: cOff });
@@ -530,7 +512,7 @@
             const punish = state.punish || {};
             const aid = state.aid || {};
             const punishOn = !!punish.show && !cOff;
-            const aidOn = !!aid.show && !mgcOff;
+            const aidOn = !!aid.show && !cOff && !mgDim;
             c += ctl(keys, '', '', 0, { off: true });
             c += ctl(keys, 'deny', fa && fa.denied ? 'allow' : 'deny', 1, { off: cOff });
             c += ctl(keys, 'end', 'end', 2, { off: cOff });
@@ -541,12 +523,14 @@
             // leave = leave the NPC scene the player joined), then ask / order / punish under free camera (always shows ask), greyed
             // out when nobody else is in the scene, then aid (Num Enter, mini-game) beside it: ask and aid mirror each other.
             c += ctl(keys, '', '', 0, { off: true });
-            const tcLabel = state.takeControlLabel || 'auto';
-            c += ctl(keys, 'take_control', tcLabel, 1, { off: cOff, cls: 'wide' });
+            // An empty label: auto play is unavailable (mini-game off), so the cell shows "auto" dimmed.
+            const tcLabel = state.takeControlLabel === undefined ? 'auto' : state.takeControlLabel;
+            c += ctl(keys, 'take_control', tcLabel || 'auto', 1, tcLabel ? { off: cOff, cls: 'wide' } :
+                { off: cOff, dim: true, title: MG_TITLE, cls: 'wide' });
             c += ctl(keys, 'punish', 'ask', 3, !punishOn ? { off: true } : punish.enabled ? {} :
                 { dim: true, title: 'nobody else is in the scene' });
-            c += ctl(keys, 'aid', 'aid', 4, !aidOn ? { off: true } : aid.enabled ? {} :
-                { dim: true, title: 'no healing or stamina spell or potion' });
+            c += ctl(keys, 'aid', 'aid', 4, (!cOff && mgDim) ? { dim: true, title: MG_TITLE } : !aidOn ? { off: true } :
+                aid.enabled ? {} : { dim: true, title: 'no healing or stamina spell or potion' });
             c += ctl(keys, '', '', 5, { off: true });
             const controlsOn = !!g.controls;
             const controls = document.getElementById('controls');

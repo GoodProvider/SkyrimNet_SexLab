@@ -225,89 +225,214 @@ schema:
         - "right"
       category: "Controls"
 
-    - name: "Hide Edit Stage Description help"
-      path: "sexlab.editor.hide_help"
+    - name: "Disable OrgasmEngine, switch back to SexLab"
+      path: "sexlab.enjoyment.engine_disabled"
       type: "bool"
-      description: "Hides the help dialogue when a stage has no description."
+      description: "SexLab (or SLSO) owns enjoyment and decides orgasms again; this mod only narrates them. Turns off the Orgasm mode, mini-game, NPC strategies, orgasm gate and safety net; the HUD drops the mini-game parts (magicka / stamina, calm / arouse, aid, auto play). The WebUI orgasm button still works. While on, every other Orgasm Engine setting has no effect. Applies from the next scene."
       defaultValue: false
-      category: "Editor"
+      category: "Orgasm Engine"
 
-    - name: "Orgasm delay (sec)"
-      path: "sexlab.orgasm.delay"
-      type: "float"
-      description: "Seconds to wait after the last orgasm (player or Dom slave) before one combined Direct Narration. Without a Dom slave, also extends the current stage when that narration is sent."
-      min: 0
-      max: 60
-      defaultValue: 5.0
-      category: "Narration"
+    - name: "Orgasm mode"
+      path: "sexlab.enjoyment.mode"
+      type: "select"
+      description: "No effect while Disable OrgasmEngine is on. Always Orgasm Together at the end: everyone starts at 0 and their enjoyment rises together, reaching 100 just before the final stage, where they orgasm together. Multi-Orgasm Mini-game: SexLab's skill, Lewd/Pure, victim/aggressor and relationship rank give each actor a bonus is a constant rate factor; several orgasms or none are possible; the player plays the mini-game and NPCs pick strategies through LLM actions. With Always Orgasm Together the HUD drops the mini-game parts (magicka / stamina, calm / arouse, aid, auto play) and the Mini-game and NPC minigame actions settings do nothing; the focus keys 1-4 stay for deny. Same setting as the pulldown in the SkyrimNet_SexLab MCM. Switching back to the mini-game needs a save and reload for its LLM actions."
+      options:
+        - "Always Orgasm Together at the end"
+        - "Multi-Orgasm Mini-game"
+      defaultValue: "Multi-Orgasm Mini-game"
+      category: "Orgasm Engine"
 
-    - name: "Orgasm narration max length (chars)"
-      path: "sexlab.narration.max_chars"
-      type: "int"
-      description: "Length budget for the one orgasm Direct Narration. Orgasming, forced and denied actors are always included; cum, not-orgasming and arouse/calm lines that do not fit are sent as an event instead."
-      min: 100
-      max: 2000
-      defaultValue: 350
-      category: "Narration"
-
-    - name: "Cum lasts (game hours)"
-      path: "sexlab.cum.duration_hours"
-      type: "float"
-      description: "How long cum left on a mouth, pussy or ass after an orgasm stays in the character bio. Warm for the first game hour, then drying until this runs out. Swimming washes it off. 0 = off. Shown only with Add cum on body descriptions to prompt."
-      min: 0
-      max: 48
-      defaultValue: 4.0
-      category: "Narration"
-
-    - name: "SexLab moans follow speaking modifiers"
-      path: "sexlab.voice.follow_speaking"
+    - name: "Stages follow enjoyment"
+      path: "sexlab.enjoyment.stage_advance_primary_enjoyment"
       type: "bool"
-      description: "SexLab moans only for actors with _pleasure_ or _pain_ speaking modifiers; actors with none, _gagged_, or _kissing_ are silent. Off = normal SexLab voices."
+      description: "With the orgasm engine on, stages follow one actor's enjoyment instead of their timers, in both directions, and that actor's orgasm goes to the last stage. The actor is whoever is expected to orgasm, a victim only if nobody else is: a male, or a female if the animation is tagged femdom; among several, position 1, 2, ... then 0. Pressing the stage keys returns the scene to timers until it ends. Orgasm targets don't apply to these scenes."
       defaultValue: true
-      category: "Voice"
+      category: "Orgasm Engine"
 
-    - name: "Narration cooldown (sec)"
-      path: "sexlab.narration.cooldown"
+    - name: "SexLab bonus scale"
+      path: "sexlab.enjoyment.bonus_scale"
       type: "float"
-      description: "Minimum seconds since last audio ended before the next optional Direct Narration."
-      min: 1
-      max: 120
-      defaultValue: 20
-      category: "Narration"
-
-    - name: "Silence before keep-talking (sec)"
-      path: "sexlab.narration.silence_seconds"
-      type: "float"
-      description: "Seconds of silence (no SkyrimNet speech queued or playing) before an actor in an active scene is prompted to keep talking: what the mini-game players did last (\"Bob focused on Coralyn's pleasure.\"), or \"continue scene\" when nobody played. Speakers rotate among the non-player actors. Needs Stage change narration at Direct; NPC-only scenes only when the player can see them. 0 = off."
+      description: "How strongly SexLab's starting-enjoyment terms (relationship rank, Lewd/Pure by victim / aggressor / normal, partner's act skill) shape enjoyment. 0 = everyone the same."
       min: 0
-      max: 120
-      defaultValue: 8
-      category: "Narration"
+      max: 2
+      defaultValue: 0.5
+      category: "Orgasm Engine"
 
-    - name: "Virgin blood on first vaginal / anal"
-      path: "sexlab.narration.virgin_blood"
-      type: "bool"
-      description: "Needs TT Lover's Ledger. When a scene is an actor's first time receiving vaginal or anal sex, the scene start narration adds that there is some bleeding and their pussy / ass is a little sore."
-      defaultValue: false
-      category: "Narration"
-
-    - name: "Narration max distance (m)"
-      path: "sexlab.narration.max_distance"
+    - name: "SexLab bonus limit"
+      path: "sexlab.enjoyment.bonus_clamp"
       type: "float"
-      description: "Maximum distance in meters that can generate a new Direct Narration."
-      min: 5
-      max: 100
-      defaultValue: 15
-      category: "Narration"
-
-    - name: "Sex framework (0 SexLab, 1 Ostim)"
-      path: "sexlab.ostim.player"
-      type: "int"
-      description: "Which framework starts sex for the player when OstimNet is installed. 0 = SexLab, 1 = Ostim."
+      description: "Largest bonus (plus or minus) an actor can get."
       min: 0
       max: 1
-      defaultValue: 0
-      category: "General"
+      defaultValue: 0.75
+      category: "Orgasm Engine"
+
+    - name: "Mini-game bonus strength"
+      path: "sexlab.enjoyment.minigame_bonus_mult"
+      type: "float"
+      description: "Multi-Orgasm Mini-game: passive gain x (1 + this x bonus)."
+      min: 0
+      max: 5
+      defaultValue: 1
+      category: "Orgasm Engine"
+
+    - name: "Mini-game Arouse all target"
+      path: "sexlab.enjoyment.mutual_target"
+      type: "float"
+      description: "Multi-Orgasm Mini-game: the scene's enjoyment rates are set once, from its stage timers, so that with every NPC on Arouse all everyone reaches this enjoyment at the end of the second-to-last stage (stage advance enjoyment included). Extra time (pause, going back a stage, long narration) adds more. The player has to play their part: an NPC's moves alone bring a player scene to about 60."
+      min: 50
+      max: 100
+      defaultValue: 87
+      category: "Orgasm Engine"
+
+    - name: "Mini-game passive share"
+      path: "sexlab.enjoyment.passive_share"
+      type: "float"
+      description: "Multi-Orgasm Mini-game: share of the Arouse all target that comes from passive gain. The rest comes from NPC strategy moves, so a Passive actor nobody arouses reaches only this share of the target."
+      min: 0
+      max: 1
+      defaultValue: 0.3
+      category: "Orgasm Engine"
+
+    - name: "Normal enjoyment multiplier"
+      path: "sexlab.enjoyment.passive_mult"
+      type: "float"
+      description: "Enjoyment rate for consensual actors. Multi-Orgasm Mini-game: only the ratio of the three role multipliers matters (aggressor and victim pace relative to this one); the pace comes from Mini-game Arouse all target. DOM slaves and scenes without SexLab stage timers: rate x the stage-timer base rate (at 1.0, 100 near the end of the final stage on its timers; default 0.4 because narration makes scenes 2-3x longer). The OrgasmEngine triggers every orgasm; SexLab's own trigger is off."
+      min: 0
+      max: 5
+      defaultValue: 0.4
+      category: "Orgasm Engine"
+
+    - name: "Aggressor enjoyment multiplier"
+      path: "sexlab.enjoyment.aggressor_mult"
+      type: "float"
+      description: "Enjoyment rate for the aggressor in a non-consensual scene. Mini-game: relative to the normal multiplier (0.45 / 0.4 = 1.125x a consensual actor)."
+      min: 0
+      max: 5
+      defaultValue: 0.45
+      category: "Orgasm Engine"
+
+    - name: "Victim enjoyment multiplier"
+      path: "sexlab.enjoyment.victim_mult"
+      type: "float"
+      description: "Enjoyment rate for a victim. Mini-game: relative to the normal multiplier (0.3 / 0.4 = 0.75x a consensual actor)."
+      min: 0
+      max: 5
+      defaultValue: 0.3
+      category: "Orgasm Engine"
+
+    - name: "Rate jitter minimum"
+      path: "sexlab.enjoyment.jitter_min"
+      type: "float"
+      description: "Each actor's rate is multiplied by a random value between the minimum and maximum, rolled at scene start. Above 1.0 orgasms a little early."
+      min: 0.5
+      max: 2
+      defaultValue: 0.95
+      category: "Orgasm Engine"
+
+    - name: "Rate jitter maximum"
+      path: "sexlab.enjoyment.jitter_max"
+      type: "float"
+      description: "Upper end of the per-actor random rate factor."
+      min: 0.5
+      max: 2
+      defaultValue: 1.1
+      category: "Orgasm Engine"
+
+    - name: "Starting enjoyment cap"
+      path: "sexlab.enjoyment.seed_max"
+      type: "float"
+      description: "Multi-Orgasm Mini-game only (Always Orgasm Together starts everyone at 0). Scenes start from SexLab's enjoyment (from arousal), capped at this value, so an aroused actor does not orgasm in seconds. 100 = no cap; 0 = everyone starts at 0. DOM slaves start from DOM's level instead."
+      min: 0
+      max: 100
+      defaultValue: 25
+      category: "Orgasm Engine"
+
+    - name: "Group orgasm threshold"
+      path: "sexlab.enjoyment.group_join"
+      type: "float"
+      description: "When someone orgasms, every other actor at this enjoyment or more joins them, in one narration. Below it, enjoyment + random bonus must reach 100."
+      min: 0
+      max: 100
+      defaultValue: 85
+      category: "Orgasm Engine"
+
+    - name: "Gate group orgasm threshold"
+      path: "sexlab.enjoyment.group_join_final"
+      type: "float"
+      description: "When someone passes the orgasm gate, every other actor at this enjoyment or more joins them, in one narration."
+      min: 0
+      max: 100
+      defaultValue: 90
+      category: "Orgasm Engine"
+
+    - name: "Stage advance enjoyment"
+      path: "sexlab.enjoyment.stage_spike"
+      type: "float"
+      description: "Enjoyment added to every actor expected to orgasm each time the scene moves to the next stage. Also added to the ending gate and final-stage orgasm rolls."
+      min: 0
+      max: 30
+      defaultValue: 5
+      category: "Orgasm Engine"
+
+    - name: "Stuck stage: advance after"
+      path: "sexlab.enjoyment.stage_hold_max"
+      type: "float"
+      description: "When stages follow enjoyment: seconds on one stage before it advances anyway, or the stage's own timer if that is longer. Not in scenes you are in or control: those move by enjoyment only. 0 = no limit."
+      min: 0
+      max: 600
+      defaultValue: 60
+      category: "Orgasm Engine"
+
+    - name: "Stuck scene: end after"
+      path: "sexlab.enjoyment.stall_end_after"
+      type: "float"
+      description: "When stages follow enjoyment, NPC-only scenes: seconds with nobody's enjoyment reaching a new high before the scene ends where it is, with or without an orgasm. Not counted while paused or in the last stage. 0 = never."
+      min: 0
+      max: 600
+      defaultValue: 30
+      category: "Orgasm Engine"
+
+    - name: "Orgasm roll random bonus"
+      path: "sexlab.minigame.random_bonus"
+      type: "float"
+      description: "Every orgasm roll (partner's orgasm, ending gate, final stage, and the mini-game's once-a-second test) adds a random 0 to this much to enjoyment. An orgasm lands when the total reaches 100. Final-stage rolls also add Stage advance enjoyment."
+      min: 0
+      max: 30
+      defaultValue: 10
+      category: "Orgasm Engine"
+
+    - name: "DOM arousal per scene"
+      path: "sexlab.dom.arousal_scale"
+      type: "float"
+      description: "DOM slaves: DOM arousal amount (MOD_Daring) per point of scene progress, pushed in steps over the animation. 0.2 = DOM's own 20 per scene, which is cancelled."
+      min: 0
+      max: 2
+      defaultValue: 0.2
+      category: "Orgasm Engine"
+
+    - name: "DOM arousal per player scene"
+      path: "sexlab.dom.arousal_scale_player"
+      type: "float"
+      description: "DOM slaves in player scenes: extra DOM arousal (MOD_Naivety) per point of progress. 0.2 = DOM's own 20 at its roll, which is cancelled."
+      min: 0
+      max: 2
+      defaultValue: 0.2
+      category: "Orgasm Engine"
+
+    - name: "Arousal never below enjoyment"
+      path: "sexlab.arousal.floor_enjoyment"
+      type: "bool"
+      description: "With SLO Aroused NG (or OSL Aroused) installed, raises arousal to match enjoyment during scenes. Arousal is never lowered."
+      defaultValue: true
+      category: "Orgasm Engine"
+
+    - name: "Arousal relief on engine orgasms"
+      path: "sexlab.arousal.engine_orgasm_relief"
+      type: "bool"
+      description: "With SLO Aroused NG and SexLab's combined orgasms (no SLSO), each orgasm the orgasm engine causes gives SLO's orgasm relief once. SLO's own end-of-scene check still covers the actors it picks."
+      defaultValue: true
+      category: "Orgasm Engine"
 
     - name: "Show enjoyment bars"
       path: "sexlab.hud.enjoyment"
@@ -321,13 +446,6 @@ schema:
       type: "bool"
       description: "Scene HUD: end / previous / pause / next / slower / faster / PosUp / PosDn hotkeys and their labels. Off also disables those keys."
       defaultValue: true
-      category: "Scene HUD"
-
-    - name: "Display DOM slave enjoyment"
-      path: "sexlab.hud.dom_enjoyment"
-      type: "bool"
-      description: "Upper right, while a Diary of Mine slave has sex (also in scenes without the player): each non-zero value that goes into DOM's orgasm decision, the range of the roll, and the threshold it must beat."
-      defaultValue: false
       category: "Scene HUD"
 
     - name: "End scene key"
@@ -473,191 +591,89 @@ schema:
       category: "Scene HUD"
       supportsOverride: false
 
-    - name: "Stages follow enjoyment"
-      path: "sexlab.enjoyment.stage_advance_primary_enjoyment"
+    - name: "Hide Edit Stage Description help"
+      path: "sexlab.editor.hide_help"
       type: "bool"
-      description: "With the orgasm engine on, stages follow one actor's enjoyment instead of their timers, in both directions, and that actor's orgasm goes to the last stage. The actor is whoever is expected to orgasm, a victim only if nobody else is: a male, or a female if the animation is tagged femdom; among several, position 1, 2, ... then 0. Pressing the stage keys returns the scene to timers until it ends. Orgasm targets don't apply to these scenes."
-      defaultValue: true
-      category: "Enjoyment"
-
-    - name: "Disable OrgasmEngine, switch back to SexLab"
-      path: "sexlab.enjoyment.engine_disabled"
-      type: "bool"
-      description: "SexLab (or SLSO) owns enjoyment and decides orgasms again; this mod only narrates them. Turns off the Orgasm mode, mini-game, NPC strategies, orgasm gate and safety net. The WebUI orgasm button still works. Applies from the next scene."
+      description: "Hides the help dialogue when a stage has no description."
       defaultValue: false
-      category: "Enjoyment"
+      category: "Editor"
 
-    - name: "Orgasm mode"
-      path: "sexlab.enjoyment.mode"
-      type: "select"
-      description: "Always Orgasm Together at the end: SexLab's skill, Lewd/Pure, victim/aggressor and relationship rank make enjoyment rise faster (or slower); everyone reaches 100 just before the final stage and orgasms together. Multi-Orgasm Mini-game: that bonus is a constant rate factor; several orgasms or none are possible; the player plays the mini-game and NPCs pick strategies through LLM actions. Same setting as the pulldown in the SkyrimNet_SexLab MCM. Switching back to the mini-game needs a save and reload for its LLM actions."
-      options:
-        - "Always Orgasm Together at the end"
-        - "Multi-Orgasm Mini-game"
-      defaultValue: "Multi-Orgasm Mini-game"
-      category: "Enjoyment"
-
-    - name: "SexLab bonus scale"
-      path: "sexlab.enjoyment.bonus_scale"
+    - name: "Orgasm delay (sec)"
+      path: "sexlab.orgasm.delay"
       type: "float"
-      description: "How strongly SexLab's starting-enjoyment terms (relationship rank, Lewd/Pure by victim / aggressor / normal, partner's act skill) shape enjoyment. 0 = everyone the same."
+      description: "Seconds to wait after the last orgasm (player or Dom slave) before one combined Direct Narration. Without a Dom slave, also extends the current stage when that narration is sent."
       min: 0
-      max: 2
-      defaultValue: 0.5
-      category: "Enjoyment"
+      max: 60
+      defaultValue: 5.0
+      category: "Narration"
 
-    - name: "SexLab bonus limit"
-      path: "sexlab.enjoyment.bonus_clamp"
+    - name: "Orgasm narration max length (chars)"
+      path: "sexlab.narration.max_chars"
+      type: "int"
+      description: "Length budget for the one orgasm Direct Narration. Orgasming, forced and denied actors are always included; cum, not-orgasming and arouse/calm lines that do not fit are sent as an event instead."
+      min: 100
+      max: 2000
+      defaultValue: 350
+      category: "Narration"
+
+    - name: "Cum lasts (game hours)"
+      path: "sexlab.cum.duration_hours"
       type: "float"
-      description: "Largest bonus (plus or minus) an actor can get."
+      description: "How long cum left on a mouth, pussy or ass after an orgasm stays in the character bio. Warm for the first game hour, then drying until this runs out. Swimming washes it off. 0 = off. Shown only with Add cum on body descriptions to prompt."
+      min: 0
+      max: 48
+      defaultValue: 4.0
+      category: "Narration"
+
+    - name: "SexLab moans follow speaking modifiers"
+      path: "sexlab.voice.follow_speaking"
+      type: "bool"
+      description: "SexLab moans only for actors with _pleasure_ or _pain_ speaking modifiers; actors with none, _gagged_, or _kissing_ are silent. Off = normal SexLab voices."
+      defaultValue: true
+      category: "Voice"
+
+    - name: "Narration cooldown (sec)"
+      path: "sexlab.narration.cooldown"
+      type: "float"
+      description: "Minimum seconds since last audio ended before the next optional Direct Narration."
+      min: 1
+      max: 120
+      defaultValue: 20
+      category: "Narration"
+
+    - name: "Silence before keep-talking (sec)"
+      path: "sexlab.narration.silence_seconds"
+      type: "float"
+      description: "Seconds of silence (no SkyrimNet speech queued or playing) before an actor in an active scene is prompted to keep talking: what the mini-game players did last (\"Bob focused on Coralyn's pleasure.\"), or \"continue scene\" when nobody played. Speakers rotate among the non-player actors. Needs Stage change narration at Direct; NPC-only scenes only when the player can see them. 0 = off."
+      min: 0
+      max: 120
+      defaultValue: 8
+      category: "Narration"
+
+    - name: "Virgin blood on first vaginal / anal"
+      path: "sexlab.narration.virgin_blood"
+      type: "bool"
+      description: "Needs TT Lover's Ledger. When a scene is an actor's first time receiving vaginal or anal sex, the scene start narration adds that there is some bleeding and their pussy / ass is a little sore."
+      defaultValue: false
+      category: "Narration"
+
+    - name: "Narration max distance (m)"
+      path: "sexlab.narration.max_distance"
+      type: "float"
+      description: "Maximum distance in meters that can generate a new Direct Narration."
+      min: 5
+      max: 100
+      defaultValue: 15
+      category: "Narration"
+
+    - name: "Sex framework (0 SexLab, 1 Ostim)"
+      path: "sexlab.ostim.player"
+      type: "int"
+      description: "Which framework starts sex for the player when OstimNet is installed. 0 = SexLab, 1 = Ostim."
       min: 0
       max: 1
-      defaultValue: 0.75
-      category: "Enjoyment"
-
-    - name: "Together curve strength"
-      path: "sexlab.enjoyment.together_k_range"
-      type: "float"
-      description: "Always Orgasm Together: how much the bonus bends the curve. A positive bonus rises fast and stays high; a negative one starts slow. Everyone still reaches 100 just before the final stage."
-      min: 0
-      max: 5
-      defaultValue: 2
-      category: "Enjoyment"
-
-    - name: "Mini-game bonus strength"
-      path: "sexlab.enjoyment.minigame_bonus_mult"
-      type: "float"
-      description: "Multi-Orgasm Mini-game: passive gain x (1 + this x bonus)."
-      min: 0
-      max: 5
-      defaultValue: 1
-      category: "Enjoyment"
-
-    - name: "Mini-game Arouse all target"
-      path: "sexlab.enjoyment.mutual_target"
-      type: "float"
-      description: "Multi-Orgasm Mini-game: the scene's enjoyment rates are set once, from its stage timers, so that with every NPC on Arouse all everyone reaches this enjoyment at the end of the second-to-last stage (stage advance enjoyment included). Extra time (pause, going back a stage, long narration) adds more. The player has to play their part: an NPC's moves alone bring a player scene to about 60."
-      min: 50
-      max: 100
-      defaultValue: 87
-      category: "Enjoyment"
-
-    - name: "Mini-game passive share"
-      path: "sexlab.enjoyment.passive_share"
-      type: "float"
-      description: "Multi-Orgasm Mini-game: share of the Arouse all target that comes from passive gain. The rest comes from NPC strategy moves, so a Passive actor nobody arouses reaches only this share of the target."
-      min: 0
-      max: 1
-      defaultValue: 0.3
-      category: "Enjoyment"
-
-    - name: "Normal enjoyment multiplier"
-      path: "sexlab.enjoyment.passive_mult"
-      type: "float"
-      description: "Enjoyment rate for consensual actors. Multi-Orgasm Mini-game: only the ratio of the three role multipliers matters (aggressor and victim pace relative to this one); the pace comes from Mini-game Arouse all target. DOM slaves and scenes without SexLab stage timers: rate x the stage-timer base rate (at 1.0, 100 near the end of the final stage on its timers; default 0.4 because narration makes scenes 2-3x longer). The OrgasmEngine triggers every orgasm; SexLab's own trigger is off."
-      min: 0
-      max: 5
-      defaultValue: 0.4
-      category: "Enjoyment"
-
-    - name: "Aggressor enjoyment multiplier"
-      path: "sexlab.enjoyment.aggressor_mult"
-      type: "float"
-      description: "Enjoyment rate for the aggressor in a non-consensual scene. Mini-game: relative to the normal multiplier (0.45 / 0.4 = 1.125x a consensual actor)."
-      min: 0
-      max: 5
-      defaultValue: 0.45
-      category: "Enjoyment"
-
-    - name: "Victim enjoyment multiplier"
-      path: "sexlab.enjoyment.victim_mult"
-      type: "float"
-      description: "Enjoyment rate for a victim. Mini-game: relative to the normal multiplier (0.3 / 0.4 = 0.75x a consensual actor)."
-      min: 0
-      max: 5
-      defaultValue: 0.3
-      category: "Enjoyment"
-
-    - name: "Rate jitter minimum"
-      path: "sexlab.enjoyment.jitter_min"
-      type: "float"
-      description: "Each actor's rate is multiplied by a random value between the minimum and maximum, rolled at scene start. Above 1.0 orgasms a little early."
-      min: 0.5
-      max: 2
-      defaultValue: 0.95
-      category: "Enjoyment"
-
-    - name: "Rate jitter maximum"
-      path: "sexlab.enjoyment.jitter_max"
-      type: "float"
-      description: "Upper end of the per-actor random rate factor."
-      min: 0.5
-      max: 2
-      defaultValue: 1.1
-      category: "Enjoyment"
-
-    - name: "Starting enjoyment cap"
-      path: "sexlab.enjoyment.seed_max"
-      type: "float"
-      description: "Scenes start from SexLab's enjoyment (from arousal), capped at this value, so an aroused actor does not orgasm in seconds. 100 = no cap; 0 = everyone starts at 0. DOM slaves start from DOM's level instead."
-      min: 0
-      max: 100
-      defaultValue: 25
-      category: "Enjoyment"
-
-    - name: "Group orgasm threshold"
-      path: "sexlab.enjoyment.group_join"
-      type: "float"
-      description: "When someone orgasms, every other actor at this enjoyment or more joins them, in one narration. Below it, enjoyment + random bonus must reach 100."
-      min: 0
-      max: 100
-      defaultValue: 85
-      category: "Enjoyment"
-
-    - name: "Gate group orgasm threshold"
-      path: "sexlab.enjoyment.group_join_final"
-      type: "float"
-      description: "When someone passes the orgasm gate, every other actor at this enjoyment or more joins them, in one narration."
-      min: 0
-      max: 100
-      defaultValue: 90
-      category: "Enjoyment"
-
-    - name: "Stage advance enjoyment"
-      path: "sexlab.enjoyment.stage_spike"
-      type: "float"
-      description: "Enjoyment added to every actor expected to orgasm each time the scene moves to the next stage. Also added to the ending gate and final-stage orgasm rolls."
-      min: 0
-      max: 30
-      defaultValue: 5
-      category: "Enjoyment"
-
-    - name: "Stuck stage: advance after"
-      path: "sexlab.enjoyment.stage_hold_max"
-      type: "float"
-      description: "When stages follow enjoyment: seconds on one stage before it advances anyway, or the stage's own timer if that is longer. Not in scenes you are in or control: those move by enjoyment only. 0 = no limit."
-      min: 0
-      max: 600
-      defaultValue: 60
-      category: "Enjoyment"
-
-    - name: "Stuck scene: end after"
-      path: "sexlab.enjoyment.stall_end_after"
-      type: "float"
-      description: "When stages follow enjoyment, NPC-only scenes: seconds with nobody's enjoyment reaching a new high before the scene ends where it is, with or without an orgasm. Not counted while paused or in the last stage. 0 = never."
-      min: 0
-      max: 600
-      defaultValue: 30
-      category: "Enjoyment"
-
-    - name: "Orgasm roll random bonus"
-      path: "sexlab.minigame.random_bonus"
-      type: "float"
-      description: "Every orgasm roll (partner's orgasm, ending gate, final stage, and the mini-game's once-a-second test) adds a random 0 to this much to enjoyment. An orgasm lands when the total reaches 100. Final-stage rolls also add Stage advance enjoyment."
-      min: 0
-      max: 30
-      defaultValue: 10
-      category: "Enjoyment"
+      defaultValue: 0
+      category: "General"
 
     - name: "Orgasm targets end the scene"
       path: "sexlab.ending.enabled"
@@ -763,42 +779,10 @@ schema:
       defaultValue: 10
       category: "Scene ending"
 
-    - name: "DOM arousal per scene"
-      path: "sexlab.dom.arousal_scale"
-      type: "float"
-      description: "DOM slaves: DOM arousal amount (MOD_Daring) per point of scene progress, pushed in steps over the animation. 0.2 = DOM's own 20 per scene, which is cancelled."
-      min: 0
-      max: 2
-      defaultValue: 0.2
-      category: "Enjoyment"
-
-    - name: "DOM arousal per player scene"
-      path: "sexlab.dom.arousal_scale_player"
-      type: "float"
-      description: "DOM slaves in player scenes: extra DOM arousal (MOD_Naivety) per point of progress. 0.2 = DOM's own 20 at its roll, which is cancelled."
-      min: 0
-      max: 2
-      defaultValue: 0.2
-      category: "Enjoyment"
-
-    - name: "Arousal never below enjoyment"
-      path: "sexlab.arousal.floor_enjoyment"
-      type: "bool"
-      description: "With SLO Aroused NG (or OSL Aroused) installed, raises arousal to match enjoyment during scenes. Arousal is never lowered."
-      defaultValue: true
-      category: "Enjoyment"
-
-    - name: "Arousal relief on engine orgasms"
-      path: "sexlab.arousal.engine_orgasm_relief"
-      type: "bool"
-      description: "With SLO Aroused NG and SexLab's combined orgasms (no SLSO), each orgasm the orgasm engine causes gives SLO's orgasm relief once. SLO's own end-of-scene check still covers the actors it picks."
-      defaultValue: true
-      category: "Enjoyment"
-
     - name: "Calm key"
       path: "sexlab.minigame.key_calm"
       type: "hotkey"
-      description: "Calms the focused actor (costs your magicka). At 90%+ enjoyment it also edges (holds off the orgasm). Default Num 8."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Calms the focused actor (costs your magicka). At 90%+ enjoyment it also edges (holds off the orgasm). Default Num 8."
       min: 1
       max: 255
       required: false
@@ -809,7 +793,7 @@ schema:
     - name: "Arouse key"
       path: "sexlab.minigame.key_arouse"
       type: "hotkey"
-      description: "Arouses the focused actor (costs your stamina). Default Num 9."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Arouses the focused actor (costs your stamina). Default Num 9."
       min: 1
       max: 255
       required: false
@@ -820,7 +804,7 @@ schema:
     - name: "Ask / order / punish hotkey"
       path: "sexlab.minigame.key_force"
       type: "hotkey"
-      description: "Opens the Ask / Order / Punish panel: ask or order someone in the scene to change how they play, or punish them by a method (slap, punch, a weak attack spell you know, ...). Works in every scene. Greyed out on the HUD when nobody else is in the scene. Default Num ."
+      description: "Opens the Ask / Order / Punish panel: ask or order someone in the scene to change how they play (Multi-Orgasm Mini-game only), or punish them by a method (slap, punch, a weak attack spell you know, ...). Works in every scene. Greyed out on the HUD when nobody else is in the scene. Default Num ."
       min: 1
       max: 255
       required: false
@@ -831,7 +815,7 @@ schema:
     - name: "Aid hotkey"
       path: "sexlab.minigame.key_aid"
       type: "hotkey"
-      description: "Opens the Aid panel: cast one of your healing or stamina spells (costs magicka) or use a healing or stamina potion on an actor in the scene. Greyed out on the HUD when you have none. Default Num Enter (Enter here always means Num Enter)"
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Opens the Aid panel: cast one of your healing or stamina spells (costs magicka) or use a healing or stamina potion on an actor in the scene. Greyed out on the HUD when you have none. Default Num Enter (Enter here always means Num Enter)"
       min: 1
       max: 255
       required: false
@@ -842,14 +826,14 @@ schema:
     - name: "Allow right mouse to arouse and left mouse to calm"
       path: "sexlab.minigame.mouse"
       type: "bool"
-      description: "With the mini-game on, right mouse button arouses and left mouse button calms the focused actor (alongside the arouse / calm keys). Clicks are captured only while the scene HUD is up."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Right mouse button arouses and left mouse button calms the focused actor (alongside the arouse / calm keys). Clicks are captured only while the scene HUD is up."
       defaultValue: true
       category: "Mini-game"
 
     - name: "Arouse amount"
       path: "sexlab.minigame.arouse_amount"
       type: "float"
-      description: "Enjoyment added per arouse (x (1 + 0.1 x skill))."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Enjoyment added per arouse (x (1 + 0.1 x skill))."
       min: 0.5
       max: 20
       defaultValue: 2.4
@@ -858,7 +842,7 @@ schema:
     - name: "Calm amount"
       path: "sexlab.minigame.calm_amount"
       type: "float"
-      description: "Enjoyment removed per calm."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Enjoyment removed per calm."
       min: 0.5
       max: 20
       defaultValue: 3.2
@@ -867,7 +851,7 @@ schema:
     - name: "Arouse stamina cost"
       path: "sexlab.minigame.stamina_cost"
       type: "float"
-      description: "Stamina per arouse (x 10 / (10 + skill))."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Stamina per arouse (x 10 / (10 + skill))."
       min: 0
       max: 50
       defaultValue: 8
@@ -876,7 +860,7 @@ schema:
     - name: "Calm magicka cost"
       path: "sexlab.minigame.magicka_cost"
       type: "float"
-      description: "Magicka per calm (x (1 + 0.05 x lewdness))."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Magicka per calm (x (1 + 0.05 x lewdness))."
       min: 0
       max: 50
       defaultValue: 8
@@ -885,7 +869,7 @@ schema:
     - name: "Edge seconds"
       path: "sexlab.minigame.edge_seconds"
       type: "float"
-      description: "Calming someone at 90%+ enjoyment holds off their orgasm for this long."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Calming someone at 90%+ enjoyment holds off their orgasm for this long."
       min: 0
       max: 30
       defaultValue: 4
@@ -894,7 +878,7 @@ schema:
     - name: "NPC step minimum"
       path: "sexlab.minigame.npc_step_min"
       type: "float"
-      description: "Scenes with SexLab stage timers: the size of each NPC strategy move comes from Mini-game Arouse all target; the minimum and maximum only set its random spread (4-8: 0.67x to 1.33x). Scenes without timers: each move changes enjoyment by a random amount between the minimum and maximum. Arouse also scales with skill."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Scenes with SexLab stage timers: the size of each NPC strategy move comes from Mini-game Arouse all target; the minimum and maximum only set its random spread (4-8: 0.67x to 1.33x). Scenes without timers: each move changes enjoyment by a random amount between the minimum and maximum. Arouse also scales with skill."
       min: 0
       max: 50
       defaultValue: 4
@@ -903,23 +887,16 @@ schema:
     - name: "NPC step maximum"
       path: "sexlab.minigame.npc_step_max"
       type: "float"
-      description: "Upper end of an NPC strategy move (timed scenes: of its random spread)."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Upper end of an NPC strategy move (timed scenes: of its random spread)."
       min: 0
       max: 50
       defaultValue: 8
       category: "Mini-game"
 
-    - name: "Enjoyment budget for strategy play"
-      path: "sexlab.minigame.enjoyment_budget"
-      type: "bool"
-      description: "NPCs (and you on auto play) spend stamina and magicka in proportion to their own enjoyment: at 10% enjoyment they may spend 10% of their maximum, at 90% they may spend 90%. They start out holding back and finish close to exhausted. A DOM slave's share follows their DOM arousal instead. Your own key presses are never limited. Off: they play until they can't pay."
-      defaultValue: true
-      category: "Mini-game"
-
     - name: "Decision minimum confidence"
       path: "sexlab.minigame.decision_min_confidence"
       type: "float"
-      description: "The decision model only changes an NPC's strategy when it is at least this sure of its pick (0 to 1). Less sure answers keep the current strategy. 0 accepts every answer."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. The decision model only changes an NPC's strategy when it is at least this sure of its pick (0 to 1). Less sure answers keep the current strategy. 0 accepts every answer."
       min: 0
       max: 1
       defaultValue: 0.6
@@ -928,7 +905,7 @@ schema:
     - name: "Order break confidence"
       path: "sexlab.minigame.order_break_confidence"
       type: "float"
-      description: "Once an NPC agrees to an order or request (or gives in to one), it keeps that strategy as a standing order. The decision model can only move it off that strategy when at least this sure (0 to 1); breaking it makes \"<name> disobeyed <who>'s order to ...\" a punishment reason. A new order replaces it. 0 = no standing orders."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Once an NPC agrees to an order or request (or gives in to one), it keeps that strategy as a standing order. The decision model can only move it off that strategy when at least this sure (0 to 1); breaking it makes \"<name> disobeyed <who>'s order to ...\" a punishment reason. A new order replaces it. 0 = no standing orders."
       min: 0
       max: 1
       defaultValue: 0.9
@@ -937,7 +914,7 @@ schema:
     - name: "Maximum serial punishment rejects"
       path: "sexlab.minigame.max_serial_punishment_rejects"
       type: "int"
-      description: "How many punishments in a row an NPC can take before giving in. After one fewer refusals, the next punishment skips the decision model, and the NPC switches strategy as part of that punishment's narration (\"... . Nina switches to ...\"). A comply or a strategy change resets the count; a punishment for something other than the strategy (e.g. disrespect) does not count. 0 = never."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. How many punishments in a row an NPC can take before giving in. After one fewer refusals, the next punishment skips the decision model, and the NPC switches strategy as part of that punishment's narration (\"... . Nina switches to ...\"). A comply or a strategy change resets the count; a punishment for something other than the strategy (e.g. disrespect) does not count. 0 = never."
       min: 0
       max: 10
       defaultValue: 3
@@ -946,7 +923,7 @@ schema:
     - name: "Default strategy (normal)"
       path: "sexlab.minigame.default_strategy_normal"
       type: "select"
-      description: "Fallback strategy for NPCs in consensual scenes: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Fallback strategy for NPCs in consensual scenes: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
       options:
         - "Arouse all"
         - "Arouse self"
@@ -959,7 +936,7 @@ schema:
     - name: "Default strategy (aggressor)"
       path: "sexlab.minigame.default_strategy_aggressor"
       type: "select"
-      description: "Fallback strategy for aggressors: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Fallback strategy for aggressors: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
       options:
         - "Arouse self"
         - "Arouse all"
@@ -972,7 +949,7 @@ schema:
     - name: "Default strategy (victim)"
       path: "sexlab.minigame.default_strategy_victim"
       type: "select"
-      description: "Fallback strategy for victims: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Fallback strategy for victims: used until the decision model's first pick arrives, and always when no decisions provider is set up. Solo scenes always start on Arouse self."
       options:
         - "Passive"
         - "Deny self"
@@ -985,28 +962,35 @@ schema:
     - name: "Allow NPCs to play the mini-game"
       path: "sexlab.npc_minigame.enabled"
       type: "bool"
-      description: "Master switch for everything below. Off: every NPC (and you on auto play) plays Arouse all, the HUD shows no strategy, nobody punishes a stuck stage, and NPCs cannot use the Punish, Aid, Deny Orgasm or Allow Orgasm actions. Your own keys still work. Applies from the next scene."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Master switch for everything below. Off: every NPC (and you on auto play) plays Arouse all, the HUD shows no strategy, nobody punishes a stuck stage, and NPCs cannot use the Punish, Aid, Deny Orgasm or Allow Orgasm actions. Your own keys still work. Applies from the next scene."
       defaultValue: true
       category: "NPC minigame actions"
 
     - name: "NPCs pick strategies"
       path: "sexlab.minigame.decision_strategy"
       type: "bool"
-      description: "Multi-Orgasm Mini-game: SkyrimNet's decision model (e.g. Jev) picks every NPC's strategy when a scene starts, and re-picks it after each line that NPC speaks; asks, orders and punishments can change it. Needs a decisions provider set up in SkyrimNet; without one, NPCs keep the default strategies (Mini-game). Off: every NPC plays Arouse all, nothing changes it, and the HUD shows no strategy."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. SkyrimNet's decision model (e.g. Jev) picks every NPC's strategy when a scene starts, and re-picks it after each line that NPC speaks; asks, orders and punishments can change it. Needs a decisions provider set up in SkyrimNet; without one, NPCs keep the default strategies (Mini-game). Off: every NPC plays Arouse all, nothing changes it, and the HUD shows no strategy."
+      defaultValue: true
+      category: "NPC minigame actions"
+
+    - name: "Enjoyment budget for strategy play"
+      path: "sexlab.minigame.enjoyment_budget"
+      type: "bool"
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. NPCs (and you on auto play) spend stamina and magicka in proportion to their own enjoyment: at 10% enjoyment they may spend 10% of their maximum, at 90% they may spend 90%. They start out holding back and finish close to exhausted. A DOM slave's share follows their DOM arousal instead. Your own key presses are never limited. Off: they play until they can't pay."
       defaultValue: true
       category: "NPC minigame actions"
 
     - name: "Stuck stage punish"
       path: "sexlab.npc_minigame.stage_punish"
       type: "bool"
-      description: "When stages follow enjoyment and a stage stays stuck (Stuck stage: punish after), the actor holding it punishes someone in the scene: \"Bob punishes Nina by punching Nina, because Nina is not pleasing Bob enough.\""
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. When stages follow enjoyment and a stage stays stuck (Stuck stage: punish after), the actor holding it punishes someone in the scene: \"Bob punishes Nina by punching Nina, because Nina is not pleasing Bob enough.\""
       defaultValue: false
       category: "NPC minigame actions"
 
     - name: "Stuck stage: punish after"
       path: "sexlab.enjoyment.stage_punish_after"
       type: "float"
-      description: "Stuck stage punish: seconds on one stage before that actor punishes someone in the scene, once per stage. 0 = never. Your own character only does this on auto play."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. Stuck stage punish: seconds on one stage before that actor punishes someone in the scene, once per stage. 0 = never. Your own character only does this on auto play."
       min: 0
       max: 600
       defaultValue: 15
@@ -1015,30 +999,37 @@ schema:
     - name: "Punish action"
       path: "sexlab.npc_minigame.punish_action"
       type: "bool"
-      description: "NPCs may use the Punish (in scene) LLM action: hurt someone else in the scene (slap, pinch, punch, a weak attack spell, ...), optionally for a reason. Applies from the next scene."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. NPCs may use the Punish (in scene) LLM action: hurt someone else in the scene (slap, pinch, punch, a weak attack spell, ...), optionally for a reason. Applies from the next scene."
       defaultValue: true
       category: "NPC minigame actions"
 
     - name: "Aid action"
       path: "sexlab.npc_minigame.aid_action"
       type: "bool"
-      description: "NPCs may use the Aid LLM action: heal someone in the scene or restore their stamina with a spell or potion they have. Applies from the next scene."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. NPCs may use the Aid LLM action: heal someone in the scene or restore their stamina with a spell or potion they have. Applies from the next scene."
       defaultValue: true
       category: "NPC minigame actions"
 
     - name: "Deny Orgasm action"
       path: "sexlab.npc_minigame.deny_orgasm_action"
       type: "bool"
-      description: "NPCs may use the Deny Orgasm LLM action: an aggressor keeps a victim from orgasm. Applies from the next scene."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. NPCs may use the Deny Orgasm LLM action: an aggressor keeps a victim from orgasm. Applies from the next scene."
       defaultValue: true
       category: "NPC minigame actions"
 
     - name: "Allow Orgasm action"
       path: "sexlab.npc_minigame.allow_orgasm_action"
       type: "bool"
-      description: "NPCs may use the Allow Orgasm LLM action: an aggressor lets a denied victim orgasm again. Applies from the next scene."
+      description: "Needs Orgasm mode = Multi-Orgasm Mini-game. NPCs may use the Allow Orgasm LLM action: an aggressor lets a denied victim orgasm again. Applies from the next scene."
       defaultValue: true
       category: "NPC minigame actions"
+
+    - name: "Display DOM slave enjoyment"
+      path: "sexlab.hud.dom_enjoyment"
+      type: "bool"
+      description: "Upper right, while a Diary of Mine slave has sex (also in scenes without the player): each non-zero value that goes into DOM's orgasm decision, the range of the roll, and the threshold it must beat."
+      defaultValue: false
+      category: "Debug"
 
     - name: "Verbose logging"
       path: "sexlab.debug.verbose"
