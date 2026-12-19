@@ -1,35 +1,8 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.38.0
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.12
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
-## 0.38.1 (unreleased)
-
-### Mini-game off
-- Always Orgasm Together: everyone's enjoyment now rises together from 0 to the shared orgasm
-- The Together curve strength setting is gone
-- With the mini-game off, calm, arouse, aid and auto play stay on the HUD, dimmed, and do nothing
-- Keys 1-4 still pick who Num 1 deny / allow acts on, with the mini-game off
-- The ask panel lists no strategy requests with the mini-game off (punishing still works)
-- Mini-game and NPC minigame actions settings now say they need the Multi-Orgasm Mini-game
-
-### HUD
-- No more magicka and stamina bars on the HUD; the enjoyment bars are longer. Skyrim's own meters still show when you spend them
-
-### Dashboard
-- **Enjoyment** is now **Orgasm Engine**, placed after **Controls** and before **Scene HUD** and **Editor**
-- Its first settings are Disable OrgasmEngine, Orgasm mode and Stages follow enjoyment
-- **Display DOM slave enjoyment** moved to **Debug**
-- **Enjoyment budget for strategy play** moved to **NPC minigame actions**
-
-### Scene Creator
-- **Start** is always lit: with nothing chosen it starts a random animation from the list
-
-### Install
-- The FOMOD's mini-game page now has three boxes: **Vanilla SexLab** (off), **Multi-orgasm mini-game** (on) and **NPCs play mini-game** (on)
-- Vanilla SexLab turns this mod's orgasm engine off, as in plain SexLab
-- Vanilla SexLab also turns the scene HUD off (enjoyment bars and scene controls). Turn them back on under Scene HUD in the dashboard
-
-## 0.38.0
+## 0.37.12
 
 ### NPC strategy
 - New dashboard category **NPC minigame actions**: a master toggle plus one per NPC action
@@ -74,7 +47,29 @@ Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 - Fixed: Handler_UDNG.esp could crash the game while loading a save (0.37.10 and 0.37.11)
 
 ### Install
-- New FOMOD page **Multi-orgasm Mini Game**; unchecked boxes apply on the first game load
+- New FOMOD page **Multi-orgasm Mini Game** with three boxes: **Vanilla SexLab** (off), **Multi-orgasm mini-game** (on) and **NPCs play mini-game** (on)
+- Vanilla SexLab turns this mod's orgasm engine off, as in plain SexLab
+- Vanilla SexLab also turns the scene HUD off (enjoyment bars and scene controls). Turn them back on under Scene HUD in the dashboard
+
+### Mini-game off
+- Always Orgasm Together: everyone's enjoyment now rises together from 0 to the shared orgasm
+- The Together curve strength setting is gone
+- With the mini-game off, calm, arouse, aid and auto play stay on the HUD, dimmed, and do nothing
+- Keys 1-4 still pick who Num 1 deny / allow acts on, with the mini-game off
+- The ask panel lists no strategy requests with the mini-game off (punishing still works)
+- Mini-game and NPC minigame actions settings now say they need the Multi-Orgasm Mini-game
+
+### HUD
+- No more magicka and stamina bars on the HUD; the enjoyment bars are longer. Skyrim's own meters still show when you spend them
+
+### Dashboard
+- **Enjoyment** is now **Orgasm Engine**, placed after **Controls** and before **Scene HUD** and **Editor**
+- Its first settings are Disable OrgasmEngine, Orgasm mode and Stages follow enjoyment
+- **Display DOM slave enjoyment** moved to **Debug**
+- **Enjoyment budget for strategy play** moved to **NPC minigame actions**
+
+### Scene Creator
+- **Start** is always lit: with nothing chosen it starts a random animation from the list
 
 ## 0.37.11
 

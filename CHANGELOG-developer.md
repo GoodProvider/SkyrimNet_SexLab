@@ -1,29 +1,8 @@
-https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.38.0
+https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.12
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
-## 0.38.1 (unreleased)
-
-### Mini-game off
-- Together lockstep: `ApplyTogetherCurve` is linear (no bonus); `BeginScene` seeds Together newcomers at the scene's highest non-DOM, non-afterglow enjoyment (0 at start) with `curveP = SceneProgress`. `together_k_range` and `Settings::togetherK` removed.
-- `Hud.cpp`: Num 0 auto play hidden and ignored in the player's own scene without the mini-game (`takeControlLabel` ""); focus keys 1-4 / column follow `g_miniGame || g_showControls` (`focusOn`).
-- `OrgasmEngine::GetRequestOptions` is empty without the mini-game.
-- hud.html: calm / arouse / aid / *auto* render `.ctl.dim` (not `.off`) when `!groups.minigame` and controls are on; `takeControlLabel` "" now draws *auto* dimmed.
-
-### HUD
-- hud.html drops `resBar`, the rescell columns and the payer row; `td.barcell` 300 px, stage row one column. `Hud.cpp` still sends `magicka` / `stamina` / `payer` (unused).
-
-### Dashboard
-- manifest.yaml: fields reordered (dashboard groups by first appearance): Controls, Orgasm Engine (was Enjoyment, merged), Scene HUD, Editor, then the rest. `sexlab.hud.dom_enjoyment` → Debug. `sexlab.minigame.enjoyment_budget` → NPC minigame actions (after `decision_strategy`). No path / default changes.
-
-### Scene Creator
-- `scRenderAnimList` no longer disables `#sc-btn-start`; `scStart` chains a random `SC.lastAnims` row when the creator chain is empty.
-
-### Install
-- FOMOD mini-game page: three boxes **Vanilla SexLab** (`minigame_sexlab.txt` → `sexlab.enjoyment.engine_disabled`), **Multi-orgasm mini-game** (`minigame_multi.txt` → `mode`), **NPCs play mini-game** (`minigame_npc.txt` → `npc_minigame.enabled`); `option_minigame/play/` removed. `minigame_applied.txt` is `v2` + three digits; legacy three/four-digit files still parse.
-- A Vanilla SexLab change also patches `sexlab.hud.enjoyment` and `sexlab.hud.controls` (false when checked, true when unchecked) in the same `PatchConfig`.
-
-## 0.38.0
+## 0.37.12
 
 ### NPC strategy
 - New config category `sexlab.npc_minigame.*` (master `enabled`, `stage_punish` default false, per-action toggles). `OrgasmEngine::NpcPicks()` = mini-game && master && `decision_strategy`; when false AI actors are locked to `kMutual` and the HUD strategy field is empty.
@@ -48,7 +27,23 @@ Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 - Fixed: `SkyrimNet_SexLab_Handler_UDNG.esp` VMAD string lengths (crash on load); `make check-pex` runs `python_scripts/check_handler_vmad.py` on both handler plugins.
 
 ### Install
-- FOMOD step **Multi-orgasm Mini Game** (`option_minigame/`, in the `make release` 7z); `MCM.MiniGame_FomodApply` patches only changed boxes.
+- FOMOD mini-game page: three boxes **Vanilla SexLab** (`minigame_sexlab.txt` → `sexlab.enjoyment.engine_disabled`), **Multi-orgasm mini-game** (`minigame_multi.txt` → `mode`), **NPCs play mini-game** (`minigame_npc.txt` → `npc_minigame.enabled`); `option_minigame/play/` removed. `minigame_applied.txt` is `v2` + three digits; legacy three/four-digit files still parse.
+- A Vanilla SexLab change also patches `sexlab.hud.enjoyment` and `sexlab.hud.controls` (false when checked, true when unchecked) in the same `PatchConfig`.
+
+### Mini-game off
+- Together lockstep: `ApplyTogetherCurve` is linear (no bonus); `BeginScene` seeds Together newcomers at the scene's highest non-DOM, non-afterglow enjoyment (0 at start) with `curveP = SceneProgress`. `together_k_range` and `Settings::togetherK` removed.
+- `Hud.cpp`: Num 0 auto play hidden and ignored in the player's own scene without the mini-game (`takeControlLabel` ""); focus keys 1-4 / column follow `g_miniGame || g_showControls` (`focusOn`).
+- `OrgasmEngine::GetRequestOptions` is empty without the mini-game.
+- hud.html: calm / arouse / aid / *auto* render `.ctl.dim` (not `.off`) when `!groups.minigame` and controls are on; `takeControlLabel` "" now draws *auto* dimmed.
+
+### HUD
+- hud.html drops `resBar`, the rescell columns and the payer row; `td.barcell` 300 px, stage row one column. `Hud.cpp` still sends `magicka` / `stamina` / `payer` (unused).
+
+### Dashboard
+- manifest.yaml: fields reordered (dashboard groups by first appearance): Controls, Orgasm Engine (was Enjoyment, merged), Scene HUD, Editor, then the rest. `sexlab.hud.dom_enjoyment` → Debug. `sexlab.minigame.enjoyment_budget` → NPC minigame actions (after `decision_strategy`). No path / default changes.
+
+### Scene Creator
+- `scRenderAnimList` no longer disables `#sc-btn-start`; `scStart` chains a random `SC.lastAnims` row when the creator chain is empty.
 
 ### Actions and Papyrus
 - New native `OrgasmEngine.NpcActionAllowed(key)`; new eligibility keys `skyrimnet_sexlab_can_deny_orgasm` / `skyrimnet_sexlab_can_allow_orgasm`, required by `SexLab_DenyOrgasm.yaml` / `SexLab_AllowOrgasm.yaml`.
