@@ -2,6 +2,11 @@ https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.12
 
 Requires SkyrimNet 0.25.0 or later (built against SkyrimNet beta26 rc4).
 
+## 0.37.13 (unreleased)
+
+### Hotkeys
+- Menu hotkey VK to DX: new `SexLabNet::MenuHotkeyVkToDx` (`HotkeyVkToDx`, backslash 0x2B for unmapped or mouse VKs) replaces the two plain `MapVirtualKeyA` conversions in `Config.cpp` and `VkToDxScanCode`, which left out the 0x80 extended bit (`VK_DELETE` gave 0x53, not 0xD3). `VK_RETURN` now gives 0x9C.
+
 ## 0.37.12
 
 ### NPC strategy

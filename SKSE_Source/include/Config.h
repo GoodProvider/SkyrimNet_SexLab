@@ -48,6 +48,8 @@ bool IsDeadAllowed();
 /// VK (dashboard type:hotkey) -> DX scancode. Mouse VKs map to SKSE's 256+ codes
 /// (VK_LBUTTON 256, VK_RBUTTON 257, VK_MBUTTON 258). 0 when unmapped.
 std::uint32_t HotkeyVkToDx(int vk);
+/// HotkeyVkToDx for the menu hotkey (sexlab.editor.hotkey): keyboard only, backslash (0x2B) when vk has no key code.
+std::uint32_t MenuHotkeyVkToDx(int vk);
 
 class Config
 {

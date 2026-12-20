@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.13 (unreleased)
+
+### Hotkeys
+- **Menu hotkey on Delete and similar keys (2026-12-19):** a Start Sex / Edit Stage hotkey set to Delete, Insert, Home, End, PgUp, PgDn, an arrow, Num /, right Ctrl, right Alt or Pause did nothing, because the mod listened for another key (Delete: Num .; Num /: the main /). `ApplyMenuHotkey`, `WriteHotkeyMap` and the Papyrus native `VkToDxScanCode` now share `MenuHotkeyVkToDx` (`Config.cpp`), built on the HUD keys' `HotkeyVkToDx`. A menu hotkey saved as Enter now means Num Enter, like every other hotkey.
+
 ## [0.37.12](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.12) — since [0.37.11](https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.11)
 
 ### NPC strategy

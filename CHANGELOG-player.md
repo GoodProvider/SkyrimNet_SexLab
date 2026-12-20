@@ -2,6 +2,12 @@ https://github.com/GoodProvider/SkyrimNet_SexLab/releases/tag/0.37.12
 
 Requires SkyrimNet 0.25.0+ (built against beta26 rc4).
 
+## 0.37.13 (unreleased)
+
+### Hotkeys
+- The menu hotkey now works on Delete, Insert, Home, End, PgUp, PgDn, the arrows, Num /, right Ctrl, right Alt and Pause. Before, pressing those keys did nothing
+- A menu hotkey set to Enter is now Num Enter, like the scene keys
+
 ## 0.37.12
 
 ### NPC strategy

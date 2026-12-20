@@ -1,4 +1,5 @@
 #include "Papyrus_Utilities.h"
+#include "Config.h"
 #include "JsonUtil.h"
 #include "AnimSpeed.h"
 #include "NarrationQueue.h"
@@ -149,11 +150,7 @@ namespace PapyrusBindings_Utilities
 
     std::int32_t VkToDxScanCode(RE::StaticFunctionTag*, std::int32_t vk)
     {
-        if (vk < 1 || vk > 255) {
-            return 0x2B;
-        }
-        const UINT dx = MapVirtualKeyA(static_cast<UINT>(vk), MAPVK_VK_TO_VSC);
-        return dx != 0 ? static_cast<std::int32_t>(dx) : 0x2B;
+        return static_cast<std::int32_t>(SexLabNet::MenuHotkeyVkToDx(vk));
     }
 
     void SetAnimSpeed(RE::StaticFunctionTag*, RE::Actor* akActor, float speed)

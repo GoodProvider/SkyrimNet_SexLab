@@ -94,14 +94,6 @@ void SetGlobalByEditorId(const char* editorId, float value)
     webui_log::info("Config: set {} = {}", editorId, value);
 }
 
-std::int32_t VkToDx(int vk)
-{
-    if (vk < 1 || vk > 255)
-        return 0x2B;
-    const UINT dx = MapVirtualKeyA(static_cast<UINT>(vk), MAPVK_VK_TO_VSC);
-    return dx != 0 ? static_cast<std::int32_t>(dx) : 0x2B;
-}
-
 int MenuHotkeyVk()
 {
     const int vk = GetInt("sexlab.editor.hotkey", 220);
@@ -222,6 +214,13 @@ std::uint32_t HotkeyVkToDx(int vk)
     }
 }
 
+std::uint32_t MenuHotkeyVkToDx(int vk)
+{
+    const auto dx = HotkeyVkToDx(vk);
+    // The menu key is keyboard only: no key, or a mouse button (256+), falls back to backslash.
+    return dx == 0 || dx >= 256 ? 0x2B : dx;
+}
+
 void InitSkyrimNetAPI()
 {
     if (!FindFunctions()) {
@@ -313,7 +312,7 @@ void Config::ApplyMenuHotkey()
 {
     const bool enabled = GetBool("sexlab.editor.hotkey_enabled", false);
     const int vk = MenuHotkeyVk();
-    const auto dx = static_cast<uint32_t>(VkToDx(vk));
+    const auto dx = MenuHotkeyVkToDx(vk);
     webui_log::info("ApplyMenuHotkey: enabled={} vk={} dx={:#x}", enabled, vk, dx);
     WebUI_SetMenuHotkey(dx, enabled);
     // Skyrim VR: the same toggle on a controller chord (default Grip + A; Leashed's panel uses Grip + Stick).
@@ -356,7 +355,7 @@ void Config::WriteHotkeyMap()
 {
     const bool menuEnabled = GetBool("sexlab.editor.hotkey_enabled", false);
     const int menuVk = MenuHotkeyVk();
-    const auto menuDx = static_cast<uint32_t>(VkToDx(menuVk));
+    const auto menuDx = MenuHotkeyVkToDx(menuVk);
 
     nlohmann::json keys = nlohmann::json::array();
     keys.push_back({
